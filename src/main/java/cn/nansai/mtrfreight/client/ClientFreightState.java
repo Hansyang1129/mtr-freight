@@ -1,5 +1,7 @@
 package cn.nansai.mtrfreight.client;
 
+import cn.nansai.mtrfreight.util.ComponentCompat;
+
 import cn.nansai.mtrfreight.fare.FreightPricing;
 import cn.nansai.mtrfreight.network.FreightNetwork;
 import net.minecraft.client.Minecraft;
@@ -93,8 +95,8 @@ public final class ClientFreightState {
             return;
         }
         final Component component = arg == null || arg.isEmpty()
-                ? Component.translatable(key)
-                : Component.translatable(key, arg);
+                ? ComponentCompat.translatable(key)
+                : ComponentCompat.translatable(key, arg);
         minecraft.player.displayClientMessage(component, false);
     }
 }

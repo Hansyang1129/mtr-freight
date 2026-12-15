@@ -1,5 +1,7 @@
 package cn.nansai.mtrfreight.item;
 
+import cn.nansai.mtrfreight.util.ComponentCompat;
+
 import cn.nansai.mtrfreight.freight.PackageNbt;
 import cn.nansai.mtrfreight.freight.PackageState;
 import net.minecraft.ChatFormatting;
@@ -32,7 +34,7 @@ public final class PackageItem extends BlockItem {
     public Component getName(ItemStack stack) {
         final String destination = PackageNbt.getDestinationName(stack);
         if (!destination.isEmpty()) {
-            return Component.translatable("item.mtr-freight.package.named", destination);
+            return ComponentCompat.translatable("item.mtr-freight.package.named", destination);
         }
         return super.getName(stack);
     }
@@ -48,32 +50,32 @@ public final class PackageItem extends BlockItem {
             return;
         }
         if (PackageNbt.getId(stack) == null) {
-            tooltip.add(Component.translatable("tooltip.mtr-freight.package.empty")
+            tooltip.add(ComponentCompat.translatable("tooltip.mtr-freight.package.empty")
                     .withStyle(ChatFormatting.DARK_GRAY));
             return;
         }
         final String origin = PackageNbt.getOriginName(stack);
         final String destination = PackageNbt.getDestinationName(stack);
         if (!origin.isEmpty() || !destination.isEmpty()) {
-            tooltip.add(Component.translatable("tooltip.mtr-freight.package.route", origin, destination)
+            tooltip.add(ComponentCompat.translatable("tooltip.mtr-freight.package.route", origin, destination)
                     .withStyle(ChatFormatting.GRAY));
         }
         final int segment = PackageNbt.getSegmentIndex(stack);
         final int total = PackageNbt.getPlanSize(stack);
         if (total > 0) {
-            tooltip.add(Component.translatable("tooltip.mtr-freight.package.leg", segment + 1, total)
+            tooltip.add(ComponentCompat.translatable("tooltip.mtr-freight.package.leg", segment + 1, total)
                     .withStyle(ChatFormatting.DARK_GRAY));
         }
         final PackageState state = PackageNbt.getState(stack);
-        tooltip.add(Component.translatable("tooltip.mtr-freight.package.state." + state.name().toLowerCase())
+        tooltip.add(ComponentCompat.translatable("tooltip.mtr-freight.package.state." + state.name().toLowerCase())
                 .withStyle(ChatFormatting.DARK_GRAY));
         final int fare = PackageNbt.getTotalFare(stack);
         if (fare > 0) {
-            tooltip.add(Component.translatable("tooltip.mtr-freight.package.fare", formatCents(fare))
+            tooltip.add(ComponentCompat.translatable("tooltip.mtr-freight.package.fare", formatCents(fare))
                     .withStyle(ChatFormatting.GOLD));
         }
         if (!PackageNbt.isFull(stack)) {
-            tooltip.add(Component.translatable("tooltip.mtr-freight.package.display")
+            tooltip.add(ComponentCompat.translatable("tooltip.mtr-freight.package.display")
                     .withStyle(ChatFormatting.DARK_GRAY));
         }
     }

@@ -2,17 +2,16 @@ package cn.nansai.mtrfreight.fare;
 
 import cn.nansai.mtrfreight.FreightConfig;
 import cn.nansai.mtrfreight.blockentity.PackingTableBlockEntity;
-import com.mtrfares.config.FareConfig;
-import com.mtrfares.fare.FareEngine;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntFunction;
 
 /**
  * Freight-specific pricing used by routes that are flagged as independently
  * priced. MTRFares remains the wallet/ledger; this class only computes the
- * freight charge.
+ * freight charge and never links to MTRFares classes itself.
  */
 public final class FreightPricing {
     private FreightPricing() {
@@ -87,18 +86,14 @@ public final class FreightPricing {
     }
 
     public static List<String> breakdown(int baseCents, int totalCents, double multiplier, double distanceMeters,
-                                         FareConfig fares, RoutePricing pricing) {
+                                         RoutePricing pricing, IntFunction<String> formatter) {
         final List<String> lines = new ArrayList<>();
         final RoutePricing p = pricing == null ? defaultPricing() : pricing;
         final double kilometers = Math.max(0.0D, distanceMeters) / 1000.0D;
-        lines.add("Freight base: " + format(fares, Math.max(0, p.baseFareCents())));
+        lines.add("Freight base: " + formatter.apply(Math.max(0, p.baseFareCents())));
         lines.add(String.format("Distance: %.2f km @ %s/km", kilometers,
-                format(fares, Math.max(0, p.perKmCents()))));
-        lines.add(String.format("Quantity multiplier: x%.2f -> %s", multiplier, format(fares, totalCents)));
+                formatter.apply(Math.max(0, p.perKmCents()))));
+        lines.add(String.format("Quantity multiplier: x%.2f -> %s", multiplier, formatter.apply(totalCents)));
         return lines;
-    }
-
-    private static String format(FareConfig fares, int cents) {
-        return FareEngine.format(fares, Math.max(0, cents));
     }
 }

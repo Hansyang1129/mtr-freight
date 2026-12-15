@@ -1,8 +1,15 @@
 package cn.nansai.mtrfreight.block;
 
+import cn.nansai.mtrfreight.util.ComponentCompat;
+
+//#if MC_VERSION >= 12004
+import com.mojang.serialization.MapCodec;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+//#endif
 import cn.nansai.mtrfreight.blockentity.PackingTableBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -17,6 +24,15 @@ import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 
 public class PackingTableBlock extends BaseEntityBlock {
+//#if MC_VERSION >= 12004
+    public static final MapCodec<PackingTableBlock> CODEC = BlockBehaviour.simpleCodec(PackingTableBlock::new);
+
+    @Override
+    protected MapCodec<? extends BaseEntityBlock> codec() {
+        return CODEC;
+    }
+//#endif
+
     public PackingTableBlock(Properties properties) {
         super(properties);
     }
@@ -42,10 +58,12 @@ public class PackingTableBlock extends BaseEntityBlock {
             return InteractionResult.PASS;
         }
         if (table.getStationId() == 0) {
-            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("gui.mtr-freight.error.not_in_station"), true);
+            player.displayClientMessage(ComponentCompat.translatable("gui.mtr-freight.error.not_in_station"), true);
             return InteractionResult.CONSUME;
         }
-        player.openMenu(table);
+        if (player instanceof ServerPlayer serverPlayer) {
+            serverPlayer.openMenu(table);
+        }
         return InteractionResult.CONSUME;
     }
 

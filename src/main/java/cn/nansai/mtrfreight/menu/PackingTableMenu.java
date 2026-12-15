@@ -3,6 +3,7 @@ package cn.nansai.mtrfreight.menu;
 import cn.nansai.mtrfreight.blockentity.PackingTableBlockEntity;
 import cn.nansai.mtrfreight.freight.PackageNbt;
 import cn.nansai.mtrfreight.inventory.PackingTableInventory;
+import cn.nansai.mtrfreight.mtr.ServerCompat;
 import cn.nansai.mtrfreight.registry.ModMenus;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -32,7 +33,7 @@ public class PackingTableMenu extends AbstractContainerMenu {
         this.pos = buf.readBlockPos();
         this.stationId = buf.readLong();
         this.stationName = buf.readUtf();
-        this.inventory = new PackingTableInventory(playerInventory.player.level(), pos);
+        this.inventory = new PackingTableInventory(ServerCompat.playerLevel(playerInventory.player), pos);
         addSlots(playerInventory);
     }
 

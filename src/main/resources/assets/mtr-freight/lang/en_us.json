@@ -85,5 +85,7 @@
   "tooltip.mtr-freight.package.state.delivered": "Delivered",
   "tooltip.mtr-freight.package.fare": "Freight fare: %s",
   "tooltip.mtr-freight.package.empty": "Blank package (not shippable)",
-  "tooltip.mtr-freight.package.display": "Legacy display item (not shippable)"
+  "tooltip.mtr-freight.package.display": "Legacy display item (not shippable)",
+  "itemGroup.mtr-freight.freight": "MTR Freight",
+  "mtr-freight.freight": "MTR Freight"
 }

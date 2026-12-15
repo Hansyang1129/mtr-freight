@@ -1,12 +1,18 @@
 package cn.nansai.mtrfreight.client.screen;
 
+import cn.nansai.mtrfreight.util.ComponentCompat;
+
 import cn.nansai.mtrfreight.client.ClientFreightNetwork;
 import cn.nansai.mtrfreight.client.ClientFreightState;
 import cn.nansai.mtrfreight.freight.FreightPlanner;
 import cn.nansai.mtrfreight.freight.PlanSegment;
 import cn.nansai.mtrfreight.menu.PackingTableMenu;
 import net.minecraft.client.Minecraft;
+//#if MC_VERSION >= 12000
 import net.minecraft.client.gui.GuiGraphics;
+//#else
+import com.mojang.blaze3d.vertex.PoseStack;
+//#endif
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.BlockPos;
@@ -42,14 +48,14 @@ public class PackingTableScreen extends AbstractContainerScreen<PackingTableMenu
         super.init();
         clearWidgets();
         ACTIVE = this;
-        chooseButton = addRenderableWidget(Button.builder(Component.translatable("gui.mtr-freight.choose_destination"),
-                button -> openDestination()).bounds(leftPos + 116, topPos + 17, 86, 20).build());
-        packButton = addRenderableWidget(Button.builder(Component.translatable("gui.mtr-freight.pack"),
-                button -> pack()).bounds(leftPos + 116, topPos + 41, 86, 20).build());
-        unpackButton = addRenderableWidget(Button.builder(Component.translatable("gui.mtr-freight.unpack"),
-                button -> unpack()).bounds(leftPos + 116, topPos + 65, 86, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("gui.mtr-freight.refresh"),
-                button -> requestCatalog()).bounds(leftPos + 116, topPos + 89, 86, 20).build());
+        chooseButton = addRenderableWidget(ScreenUtil.button(leftPos + 116, topPos + 17, 86, 20,
+                ComponentCompat.translatable("gui.mtr-freight.choose_destination"), button -> openDestination()));
+        packButton = addRenderableWidget(ScreenUtil.button(leftPos + 116, topPos + 41, 86, 20,
+                ComponentCompat.translatable("gui.mtr-freight.pack"), button -> pack()));
+        unpackButton = addRenderableWidget(ScreenUtil.button(leftPos + 116, topPos + 65, 86, 20,
+                ComponentCompat.translatable("gui.mtr-freight.unpack"), button -> unpack()));
+        addRenderableWidget(ScreenUtil.button(leftPos + 116, topPos + 89, 86, 20,
+                ComponentCompat.translatable("gui.mtr-freight.refresh"), button -> requestCatalog()));
         requestCatalog();
         updateButtons();
     }
@@ -128,43 +134,60 @@ public class PackingTableScreen extends AbstractContainerScreen<PackingTableMenu
     }
 
     @Override
+//#if MC_VERSION >= 12000
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
+//#else
+    protected void renderBg(PoseStack graphics, float partialTick, int mouseX, int mouseY) {
+//#endif
         ScreenUtil.panel(graphics, leftPos, topPos, imageWidth, imageHeight);
         ScreenUtil.slots(graphics, menu, leftPos, topPos);
     }
 
     @Override
+//#if MC_VERSION >= 12000
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-        graphics.drawString(font, title, 8, 6, 0x404040, false);
-        graphics.drawString(font, playerInventoryTitle, 8, inventoryLabelY, 0x404040, false);
+//#else
+    protected void renderLabels(PoseStack graphics, int mouseX, int mouseY) {
+//#endif
+        GuiCompat.drawString(graphics, font, title, 8, 6, 0x404040, false);
+        GuiCompat.drawString(graphics, font, playerInventoryTitle, 8, inventoryLabelY, 0x404040, false);
     }
 
     @Override
+//#if MC_VERSION >= 12000
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics);
+//#else
+    public void render(PoseStack graphics, int mouseX, int mouseY, float partialTick) {
+//#endif
+        GuiCompat.renderBackground(this, graphics, mouseX, mouseY, partialTick);
         super.render(graphics, mouseX, mouseY, partialTick);
         final int x = leftPos + 8;
         int y = topPos + 70;
         final String destination = selectedDestinationName.isEmpty()
-                ? Component.translatable("gui.mtr-freight.no_destination").getString()
+                ? ComponentCompat.translatable("gui.mtr-freight.no_destination").getString()
                 : selectedDestinationName;
-        graphics.drawString(font, fit(Component.translatable("gui.mtr-freight.destination", destination).getString()),
+        GuiCompat.drawString(graphics, font,
+                fit(ComponentCompat.translatable("gui.mtr-freight.destination", destination).getString()),
                 x, y, 0x404040, false);
         y += 9;
         if (selectedPlan == null) {
-            graphics.drawString(font, fit(Component.translatable("gui.mtr-freight.no_plan").getString()), x, y, 0x808080, false);
+            GuiCompat.drawString(graphics, font,
+                    fit(ComponentCompat.translatable("gui.mtr-freight.no_plan").getString()), x, y, 0x808080, false);
         } else {
             final String fare = selectedPlan.fareKnown()
                     ? String.format("%.2f %s", selectedPlan.totalFareCents() / 100.0D, currency)
-                    : Component.translatable("gui.mtr-freight.fare_unknown").getString();
-            graphics.drawString(font, fit(Component.translatable("gui.mtr-freight.plan_summary",
-                    selectedPlan.segments().size(), fare).getString()), x, y, 0x404040, false);
+                    : ComponentCompat.translatable("gui.mtr-freight.fare_unknown").getString();
+            GuiCompat.drawString(graphics, font,
+                    fit(ComponentCompat.translatable("gui.mtr-freight.plan_summary",
+                            selectedPlan.segments().size(), fare).getString()),
+                    x, y, 0x404040, false);
         }
         y += 9;
         final String balanceText = balance < 0
-                ? Component.translatable("gui.mtr-freight.fares_missing").getString()
+                ? ComponentCompat.translatable("gui.mtr-freight.fares_missing").getString()
                 : String.format("%.2f %s", balance / 100.0D, currency);
-        graphics.drawString(font, fit(Component.translatable("gui.mtr-freight.balance", balanceText).getString()),
+        GuiCompat.drawString(graphics, font,
+                fit(ComponentCompat.translatable("gui.mtr-freight.balance", balanceText).getString()),
                 x, y, 0x404040, false);
         renderTooltip(graphics, mouseX, mouseY);
     }

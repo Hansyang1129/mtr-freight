@@ -1,5 +1,11 @@
 package cn.nansai.mtrfreight.block;
 
+import cn.nansai.mtrfreight.util.ComponentCompat;
+
+//#if MC_VERSION >= 12004
+import com.mojang.serialization.MapCodec;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+//#endif
 import cn.nansai.mtrfreight.blockentity.PackageBlockEntity;
 import cn.nansai.mtrfreight.freight.FreightState;
 import cn.nansai.mtrfreight.freight.PackageNbt;
@@ -25,6 +31,15 @@ import org.jetbrains.annotations.Nullable;
 
 /** A placed freight package. Shift-right-click with an empty hand unpacks it. */
 public class PackageBlock extends BaseEntityBlock {
+//#if MC_VERSION >= 12004
+    public static final MapCodec<PackageBlock> CODEC = BlockBehaviour.simpleCodec(PackageBlock::new);
+
+    @Override
+    protected MapCodec<? extends BaseEntityBlock> codec() {
+        return CODEC;
+    }
+//#endif
+
     public PackageBlock(Properties properties) {
         super(properties);
     }
@@ -78,7 +93,7 @@ public class PackageBlock extends BaseEntityBlock {
         final FreightState freightState = FreightState.get(serverLevel);
         final PackageOrder stateOrder = freightState.packages.get(order.id);
         if (stateOrder != null && stateOrder.state == PackageState.IN_TRANSIT) {
-            player.displayClientMessage(Component.translatable("gui.mtr-freight.error.package_in_transit"), true);
+            player.displayClientMessage(ComponentCompat.translatable("gui.mtr-freight.error.package_in_transit"), true);
             return InteractionResult.CONSUME;
         }
         if (stateOrder != null) {
@@ -100,7 +115,7 @@ public class PackageBlock extends BaseEntityBlock {
             level.addFreshEntity(entity);
         }
         player.displayClientMessage(
-                Component.translatable("gui.mtr-freight.unpacked", order.destinationName), false);
+                ComponentCompat.translatable("gui.mtr-freight.unpacked", order.destinationName), false);
         level.removeBlock(pos, false);
         return InteractionResult.CONSUME;
     }

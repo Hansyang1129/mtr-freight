@@ -1,8 +1,13 @@
 package cn.nansai.mtrfreight.client.screen;
 
+import cn.nansai.mtrfreight.util.ComponentCompat;
+
 import cn.nansai.mtrfreight.freight.FreightPlanner;
+//#if MC_VERSION >= 12000
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
+//#else
+import com.mojang.blaze3d.vertex.PoseStack;
+//#endif
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
@@ -15,7 +20,7 @@ public class PlanScreen extends Screen {
     private final List<FreightPlanner.PlanQuote> plans;
 
     public PlanScreen(PackingTableScreen parent, String destinationName, List<FreightPlanner.PlanQuote> plans) {
-        super(Component.translatable("gui.mtr-freight.plan_title", destinationName));
+        super(ComponentCompat.translatable("gui.mtr-freight.plan_title", destinationName));
         this.parent = parent;
         this.destinationName = destinationName;
         this.plans = plans;
@@ -27,14 +32,14 @@ public class PlanScreen extends Screen {
             final FreightPlanner.PlanQuote plan = plans.get(i);
             final String fare = plan.fareKnown()
                     ? String.format("%.2f", plan.totalFareCents() / 100.0D)
-                    : Component.translatable("gui.mtr-freight.fare_unknown").getString();
-            final String label = Component.translatable("gui.mtr-freight.plan_option", i + 1,
+                    : ComponentCompat.translatable("gui.mtr-freight.fare_unknown").getString();
+            final String label = ComponentCompat.translatable("gui.mtr-freight.plan_option", i + 1,
                     plan.segments().size(), fare).getString();
-            addRenderableWidget(Button.builder(Component.literal(label), button -> select(plan))
-                    .bounds(width / 2 - 150, 48 + i * 54, 300, 20).build());
+            addRenderableWidget(ScreenUtil.button(width / 2 - 150, 48 + i * 54, 300, 20,
+                    ComponentCompat.literal(label), button -> select(plan)));
         }
-        addRenderableWidget(Button.builder(Component.translatable("gui.mtr-freight.close"), button -> onClose())
-                .bounds(width / 2 - 50, height - 32, 100, 20).build());
+        addRenderableWidget(ScreenUtil.button(width / 2 - 50, height - 32, 100, 20,
+                ComponentCompat.translatable("gui.mtr-freight.close"), button -> onClose()));
     }
 
     private void select(FreightPlanner.PlanQuote plan) {
@@ -43,15 +48,19 @@ public class PlanScreen extends Screen {
     }
 
     @Override
+//#if MC_VERSION >= 12000
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics);
+//#else
+    public void render(PoseStack graphics, int mouseX, int mouseY, float partialTick) {
+//#endif
+        GuiCompat.renderBackground(this, graphics, mouseX, mouseY, partialTick);
         super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.drawCenteredString(font, title, width / 2, 12, 0xFFFFFF);
+        GuiCompat.drawCenteredString(graphics, font, title, width / 2, 12, 0xFFFFFF);
         for (int i = 0; i < plans.size(); i++) {
             final FreightPlanner.PlanQuote plan = plans.get(i);
             final int y = 72 + i * 54;
             final String summary = PackingTableScreen.segmentSummary(plan.segments());
-            graphics.drawString(font, summary, width / 2 - 146, y, 0xA0A0A0, false);
+            GuiCompat.drawString(graphics, font, summary, width / 2 - 146, y, 0xA0A0A0, false);
         }
     }
 

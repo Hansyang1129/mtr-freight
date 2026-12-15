@@ -16,6 +16,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.saveddata.SavedData;
+//#if MC_VERSION >= 12004
+import net.minecraft.util.datafix.DataFixTypes;
+//#endif
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -50,8 +53,14 @@ public final class FreightState extends SavedData {
     private transient boolean started;
 
     public static FreightState get(MinecraftServer server) {
+//#if MC_VERSION >= 12004
+        final FreightState state = server.overworld().getDataStorage()
+                .computeIfAbsent(new SavedData.Factory<>(FreightState::new, FreightState::load,
+                        DataFixTypes.SAVED_DATA_MAP_DATA), DATA_NAME);
+//#else
         final FreightState state = server.overworld().getDataStorage()
                 .computeIfAbsent(FreightState::load, FreightState::new, DATA_NAME);
+//#endif
         state.server = server;
         if (!state.started) {
             state.started = true;

@@ -1,9 +1,14 @@
 package cn.nansai.mtrfreight.client.screen;
 
+import cn.nansai.mtrfreight.util.ComponentCompat;
+
 import cn.nansai.mtrfreight.client.ClientFreightNetwork;
 import cn.nansai.mtrfreight.fare.FreightPricing;
+//#if MC_VERSION >= 12000
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
+//#else
+import com.mojang.blaze3d.vertex.PoseStack;
+//#endif
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -25,7 +30,7 @@ public class FreightPricingScreen extends Screen {
     private boolean statusError;
 
     public FreightPricingScreen(Screen parent, long routeId, String routeName, FreightPricing.RoutePricing initial) {
-        super(Component.translatable("gui.mtr-freight.pricing_title", routeName));
+        super(ComponentCompat.translatable("gui.mtr-freight.pricing_title", routeName));
         this.parent = parent;
         this.routeId = routeId;
         this.routeName = routeName == null ? "" : routeName;
@@ -47,18 +52,18 @@ public class FreightPricingScreen extends Screen {
         final int gap = 6;
         final int rowWidth = buttonWidth * 4 + gap * 3;
         final int startX = width / 2 - rowWidth / 2;
-        addRenderableWidget(Button.builder(Component.translatable("gui.mtr-freight.pricing_copy"), button -> copyPricing())
-                .bounds(startX, buttonY, buttonWidth, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("gui.mtr-freight.pricing_paste"), button -> pastePricing())
-                .bounds(startX + buttonWidth + gap, buttonY, buttonWidth, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("gui.mtr-freight.pricing_save"), button -> save())
-                .bounds(startX + (buttonWidth + gap) * 2, buttonY, buttonWidth, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("gui.mtr-freight.pricing_cancel"), button -> onClose())
-                .bounds(startX + (buttonWidth + gap) * 3, buttonY, buttonWidth, 20).build());
+        addRenderableWidget(ScreenUtil.button(startX, buttonY, buttonWidth, 20,
+                ComponentCompat.translatable("gui.mtr-freight.pricing_copy"), button -> copyPricing()));
+        addRenderableWidget(ScreenUtil.button(startX + buttonWidth + gap, buttonY, buttonWidth, 20,
+                ComponentCompat.translatable("gui.mtr-freight.pricing_paste"), button -> pastePricing()));
+        addRenderableWidget(ScreenUtil.button(startX + (buttonWidth + gap) * 2, buttonY, buttonWidth, 20,
+                ComponentCompat.translatable("gui.mtr-freight.pricing_save"), button -> save()));
+        addRenderableWidget(ScreenUtil.button(startX + (buttonWidth + gap) * 3, buttonY, buttonWidth, 20,
+                ComponentCompat.translatable("gui.mtr-freight.pricing_cancel"), button -> onClose()));
     }
 
     private EditBox addField(int x, int y, int width, int value) {
-        final EditBox field = new EditBox(font, x, y, width, 20, Component.empty());
+        final EditBox field = new EditBox(font, x, y, width, 20, ComponentCompat.literal(""));
         field.setMaxLength(7);
         field.setFilter(text -> text == null || text.matches("\\d{0,7}"));
         field.setValue(Integer.toString(Math.max(0, value)));
@@ -84,7 +89,7 @@ public class FreightPricingScreen extends Screen {
         final int min = parse(minField);
         final int max = parse(maxField);
         if (max > 0 && min > max) {
-            status = Component.translatable("gui.mtr-freight.error.pricing_range");
+            status = ComponentCompat.translatable("gui.mtr-freight.error.pricing_range");
             statusError = true;
             return;
         }
@@ -96,7 +101,7 @@ public class FreightPricingScreen extends Screen {
         final String text = parse(baseField) + "," + parse(perKmField) + ","
                 + parse(minField) + "," + parse(maxField);
         minecraft.keyboardHandler.setClipboard(text);
-        status = Component.translatable("gui.mtr-freight.pricing_copied");
+        status = ComponentCompat.translatable("gui.mtr-freight.pricing_copied");
         statusError = false;
     }
 
@@ -105,7 +110,7 @@ public class FreightPricingScreen extends Screen {
         final String[] parts = text == null || text.trim().isEmpty()
                 ? new String[0] : text.trim().split("[,;\\s]+");
         if (parts.length != 4) {
-            status = Component.translatable("gui.mtr-freight.pricing_clipboard_invalid");
+            status = ComponentCompat.translatable("gui.mtr-freight.pricing_clipboard_invalid");
             statusError = true;
             return;
         }
@@ -117,7 +122,7 @@ public class FreightPricingScreen extends Screen {
             if (base < 0 || perKm < 0 || min < 0 || max < 0
                     || base > MAX_CENTS || perKm > MAX_CENTS || min > MAX_CENTS || max > MAX_CENTS
                     || (max > 0 && min > max)) {
-                status = Component.translatable("gui.mtr-freight.pricing_clipboard_invalid");
+                status = ComponentCompat.translatable("gui.mtr-freight.pricing_clipboard_invalid");
                 statusError = true;
                 return;
             }
@@ -125,32 +130,36 @@ public class FreightPricingScreen extends Screen {
             perKmField.setValue(Integer.toString(perKm));
             minField.setValue(Integer.toString(min));
             maxField.setValue(Integer.toString(max));
-            status = Component.translatable("gui.mtr-freight.pricing_pasted");
+            status = ComponentCompat.translatable("gui.mtr-freight.pricing_pasted");
             statusError = false;
         } catch (NumberFormatException ignored) {
-            status = Component.translatable("gui.mtr-freight.pricing_clipboard_invalid");
+            status = ComponentCompat.translatable("gui.mtr-freight.pricing_clipboard_invalid");
             statusError = true;
         }
     }
 
     @Override
+//#if MC_VERSION >= 12000
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics);
+//#else
+    public void render(PoseStack graphics, int mouseX, int mouseY, float partialTick) {
+//#endif
+        GuiCompat.renderBackground(this, graphics, mouseX, mouseY, partialTick);
         super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.drawCenteredString(font, title, width / 2, 18, 0xFFFFFF);
+        GuiCompat.drawCenteredString(graphics, font, title, width / 2, 18, 0xFFFFFF);
 
         final int labelX = width / 2 - 170;
-        graphics.drawString(font, Component.translatable("gui.mtr-freight.pricing_base"), labelX, 62, 0xFFFFFF, false);
-        graphics.drawString(font, Component.translatable("gui.mtr-freight.pricing_per_km"), labelX, 90, 0xFFFFFF, false);
-        graphics.drawString(font, Component.translatable("gui.mtr-freight.pricing_min"), labelX, 118, 0xFFFFFF, false);
-        graphics.drawString(font, Component.translatable("gui.mtr-freight.pricing_max"), labelX, 146, 0xFFFFFF, false);
+        GuiCompat.drawString(graphics, font, ComponentCompat.translatable("gui.mtr-freight.pricing_base"), labelX, 62, 0xFFFFFF, false);
+        GuiCompat.drawString(graphics, font, ComponentCompat.translatable("gui.mtr-freight.pricing_per_km"), labelX, 90, 0xFFFFFF, false);
+        GuiCompat.drawString(graphics, font, ComponentCompat.translatable("gui.mtr-freight.pricing_min"), labelX, 118, 0xFFFFFF, false);
+        GuiCompat.drawString(graphics, font, ComponentCompat.translatable("gui.mtr-freight.pricing_max"), labelX, 146, 0xFFFFFF, false);
 
         final int noteY = Math.max(164, height - 86);
-        graphics.drawCenteredString(font, Component.translatable("gui.mtr-freight.pricing_note"),
+        GuiCompat.drawCenteredString(graphics, font, ComponentCompat.translatable("gui.mtr-freight.pricing_note"),
                 width / 2, noteY, 0x808080);
 
         if (status != null) {
-            graphics.drawCenteredString(font, status, width / 2, noteY + 16,
+            GuiCompat.drawCenteredString(graphics, font, status, width / 2, noteY + 16,
                     statusError ? 0xFF5555 : 0x55FF55);
         }
     }

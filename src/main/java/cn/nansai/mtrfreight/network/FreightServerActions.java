@@ -10,6 +10,7 @@ import cn.nansai.mtrfreight.freight.FreightState;
 import cn.nansai.mtrfreight.freight.PackageOrder;
 import cn.nansai.mtrfreight.freight.PackageState;
 import cn.nansai.mtrfreight.mtr.MtrDataAccess;
+import cn.nansai.mtrfreight.mtr.ServerCompat;
 import cn.nansai.mtrfreight.menu.PackingTableMenu;
 import cn.nansai.mtrfreight.service.PackingService;
 import net.minecraft.core.BlockPos;
@@ -27,7 +28,7 @@ public final class FreightServerActions {
     }
 
     public static void toggleRoute(ServerPlayer player, long routeId, boolean enabled) {
-        final ServerLevel level = player.serverLevel();
+        final ServerLevel level = ServerCompat.level(player);
         final String dimension = MtrDataAccess.dimensionString(level);
         final Route route = MtrDataAccess.getRoute(level, routeId);
         if (route == null) {
@@ -48,7 +49,7 @@ public final class FreightServerActions {
     }
 
     public static void setRoutePricing(ServerPlayer player, long routeId, boolean customPricing) {
-        final ServerLevel level = player.serverLevel();
+        final ServerLevel level = ServerCompat.level(player);
         final String dimension = MtrDataAccess.dimensionString(level);
         final Route route = MtrDataAccess.getRoute(level, routeId);
         if (route == null) {
@@ -70,14 +71,14 @@ public final class FreightServerActions {
     }
 
     private static void broadcastRouteState(ServerPlayer player, String dimension, long routeId) {
-        final FreightState state = FreightState.get(player.serverLevel());
+        final FreightState state = FreightState.get(ServerCompat.level(player));
         final cn.nansai.mtrfreight.freight.FreightRoute route = state.routes.get(
                 cn.nansai.mtrfreight.freight.FreightRoute.key(dimension, routeId));
         if (route == null) {
             return;
         }
         for (ServerPlayer online : player.getServer().getPlayerList().getPlayers()) {
-            if (MtrDataAccess.dimensionString(online.serverLevel()).equals(dimension)) {
+            if (MtrDataAccess.dimensionString(ServerCompat.level(online)).equals(dimension)) {
                 FreightNetwork.sendRouteState(online, routeId, route.enabled, route.customPricing,
                         route.freightBaseFareCents, route.freightPerKmCents,
                         route.freightMinFareCents, route.freightMaxFareCents);
@@ -86,7 +87,7 @@ public final class FreightServerActions {
     }
 
     public static void queryRoute(ServerPlayer player, long routeId) {
-        final ServerLevel level = player.serverLevel();
+        final ServerLevel level = ServerCompat.level(player);
         final FreightState state = FreightState.get(level);
         final String dimension = MtrDataAccess.dimensionString(level);
         final cn.nansai.mtrfreight.freight.FreightRoute route = state.routes.get(
@@ -112,7 +113,7 @@ public final class FreightServerActions {
             FreightNetwork.sendError(player, "gui.mtr-freight.error.pricing_range");
             return;
         }
-        final ServerLevel level = player.serverLevel();
+        final ServerLevel level = ServerCompat.level(player);
         final String dimension = MtrDataAccess.dimensionString(level);
         final Route route = MtrDataAccess.getRoute(level, routeId);
         if (route == null) {
@@ -136,7 +137,7 @@ public final class FreightServerActions {
     }
 
     public static void requestCargo(ServerPlayer player) {
-        final ServerLevel level = player.serverLevel();
+        final ServerLevel level = ServerCompat.level(player);
         final FreightState state = FreightState.get(level);
         final List<CargoEntry> entries = new ArrayList<>();
         // Operators moderate the network and may see every package; regular
@@ -177,7 +178,7 @@ public final class FreightServerActions {
         if (menu == null) {
             return;
         }
-        final ServerLevel level = player.serverLevel();
+        final ServerLevel level = ServerCompat.level(player);
         final PackingTableBlockEntity table = packingTable(player, pos);
         if (table == null) {
             FreightNetwork.sendError(player, "gui.mtr-freight.error.not_in_station");
@@ -193,7 +194,7 @@ public final class FreightServerActions {
         if (menu == null) {
             return;
         }
-        final ServerLevel level = player.serverLevel();
+        final ServerLevel level = ServerCompat.level(player);
         final FreightState state = FreightState.get(level);
         final String dimension = MtrDataAccess.dimensionString(level);
         if (!state.hasContainerAt(dimension, destinationStationId)) {
@@ -222,7 +223,7 @@ public final class FreightServerActions {
         if (menu == null) {
             return;
         }
-        final net.minecraft.world.level.block.entity.BlockEntity blockEntity = player.serverLevel().getBlockEntity(pos);
+        final net.minecraft.world.level.block.entity.BlockEntity blockEntity = ServerCompat.level(player).getBlockEntity(pos);
         if (!(blockEntity instanceof cn.nansai.mtrfreight.blockentity.PackingTableBlockEntity table)) {
             FreightNetwork.sendError(player, "gui.mtr-freight.error.not_in_station");
             return;
@@ -235,7 +236,7 @@ public final class FreightServerActions {
         if (menu == null) {
             return;
         }
-        final net.minecraft.world.level.block.entity.BlockEntity blockEntity = player.serverLevel().getBlockEntity(pos);
+        final net.minecraft.world.level.block.entity.BlockEntity blockEntity = ServerCompat.level(player).getBlockEntity(pos);
         if (!(blockEntity instanceof cn.nansai.mtrfreight.blockentity.PackingTableBlockEntity table)) {
             FreightNetwork.sendError(player, "gui.mtr-freight.error.not_in_station");
             return;
@@ -244,7 +245,7 @@ public final class FreightServerActions {
     }
 
     private static PackingTableBlockEntity packingTable(ServerPlayer player, BlockPos pos) {
-        return player.serverLevel().getBlockEntity(pos) instanceof PackingTableBlockEntity table ? table : null;
+        return ServerCompat.level(player).getBlockEntity(pos) instanceof PackingTableBlockEntity table ? table : null;
     }
 
     private static PackingTableMenu packingMenu(ServerPlayer player, BlockPos pos) {

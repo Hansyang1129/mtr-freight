@@ -7,8 +7,8 @@ import net.minecraft.server.level.ServerPlayer;
 import java.util.List;
 
 /**
- * Adapter around MTRFares. Implementations are only instantiated when the
- * corresponding mod is present, so the core mod never hard-links to it.
+ * Pricing and wallet adapter. The MTRFares implementation is selected by
+ * {@link FareService}; the rest of the mod only depends on this interface.
  */
 public interface FareProvider {
     boolean available();

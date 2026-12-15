@@ -3,8 +3,57 @@ plugins {
     id 'maven-publish'
 }
 
+// Supported Fabric targets. Select one with -Pmc_version=<version> (default 1.20.1).
+def targets = [
+        "1.18.2": [mcInt: 11802, fabric: "0.77.0+1.18.2"],
+        "1.19.2": [mcInt: 11902, fabric: "0.77.0+1.19.2"],
+        "1.19.4": [mcInt: 11904, fabric: "0.87.2+1.19.4"],
+        "1.20.1": [mcInt: 12001, fabric: "0.92.5+1.20.1"],
+        "1.20.4": [mcInt: 12004, fabric: "0.97.3+1.20.4"],
+]
+
+def targetMc = providers.gradleProperty("mc_version").getOrElse("1.20.1")
+def target = targets[targetMc]
+if (target == null) {
+    throw new GradleException("Unsupported mc_version '${targetMc}'. Supported: ${targets.keySet().join(', ')}")
+}
+def targetMcInt = target.mcInt as int
+def targetFabricVersion = target.fabric
+
+def mtrJarsDir = providers.gradleProperty("mtr_jars_dir")
+        .map { file(it) }
+        .getOrElse(file("../_mtrbuild/_mtr_jars"))
+def mtrVersion = "4.0.4"
+
+def localMtrJar = file("libs/MTR-fabric-${mtrVersion}+${targetMc}.jar")
+def externalMtrJar = new File(mtrJarsDir, "MTR-fabric-${mtrVersion}+${targetMc}.jar")
+def mtrJar = localMtrJar.exists() ? localMtrJar : externalMtrJar
+if (!mtrJar.exists()) {
+    throw new GradleException("Missing MTR ${mtrVersion} Fabric jar for ${targetMc}. " +
+            "Looked in ${localMtrJar} and ${externalMtrJar}. " +
+            "Use -Pmtr_jars_dir=<directory> to point at the MTR jars.")
+}
+
+def mtrfaresVersion = "1.2.2"
+def mtrfaresJarsDir = providers.gradleProperty("mtrfares_jars_dir")
+        .map { file(it) }
+        .getOrElse(file("../_mtrfares-releases/${mtrfaresVersion}"))
+def localMtrfaresJar = file("libs/mtrfares/MTRFares-${mtrfaresVersion}-${targetMc}Fabric.jar")
+def externalMtrfaresJar = new File(mtrfaresJarsDir, "MTRFares-${mtrfaresVersion}-${targetMc}Fabric.jar")
+def mtrfaresJar = localMtrfaresJar.exists() ? localMtrfaresJar : externalMtrfaresJar
+if (!mtrfaresJar.exists()) {
+    throw new GradleException("Missing MTRFares ${mtrfaresVersion} Fabric jar for ${targetMc}. " +
+            "Looked in ${localMtrfaresJar} and ${externalMtrfaresJar}.")
+}
+
 version = project.mod_version
 group = project.maven_group
+
+base {
+    archivesName = "mtr-freight"
+}
+
+apply from: "build_process.gradle"
 
 repositories {
     exclusiveContent {
@@ -21,27 +70,72 @@ repositories {
 }
 
 dependencies {
-    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    minecraft "com.mojang:minecraft:${targetMc}"
     mappings loom.officialMojangMappings()
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${targetFabricVersion}"
+    modImplementation files(mtrJar)
+    modImplementation files(mtrfaresJar)
+}
 
-    // MTR 4.0.4 (local jar)
-    modImplementation files("libs/MTR-fabric-4.0.4+1.20.1.jar")
+loom {
+    runs {
+        client {
+            client()
+            runDir "run/${targetMc}/client"
+        }
+        server {
+            server()
+            runDir "run/${targetMc}/server"
+        }
+    }
+}
 
-    // MTRFares is the required pricing/wallet backend.
-    modImplementation files("libs/mtrfares-1.2.0.jar")
+def conditionalOutDir = layout.buildDirectory.dir("generated/sources/conditional/java")
+
+tasks.register("processConditionalSources") {
+    group = "build"
+    description = "Expands //#if MC_VERSION branches for ${targetMc} into generated sources."
+    inputs.dir("src/main/java")
+    inputs.property("mc_version_int", targetMcInt)
+    outputs.dir(conditionalOutDir)
+    doLast {
+        def inRoot = file("src/main/java")
+        def outRoot = conditionalOutDir.get().asFile
+        if (outRoot.exists()) {
+            outRoot.deleteDir()
+        }
+        outRoot.mkdirs()
+        def vars = [WITH_MTRFARES: true]
+        fileTree(inRoot).matching { include "**/*.java" }.each { File input ->
+            def relative = inRoot.toPath().relativize(input.toPath()).toString()
+            def output = new File(outRoot, relative)
+            processConditionalFile(input, output, targetMcInt, vars)
+        }
+    }
+}
+
+sourceSets {
+    main {
+        java {
+            srcDirs = [conditionalOutDir.get().asFile]
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    dependsOn tasks.named("processConditionalSources")
 }
 
 processResources {
     inputs.property "version", project.version
-    inputs.property "minecraft_version", project.minecraft_version
+    inputs.property "minecraft_version", targetMc
     inputs.property "loader_version", project.loader_version
     filteringCharset "UTF-8"
 
     filesMatching("fabric.mod.json") {
         expand "version": project.version,
-                "minecraft_version": project.minecraft_version,
+                "minecraft_version": targetMc,
                 "loader_version": project.loader_version
     }
 }
@@ -59,14 +153,22 @@ java {
     if (JavaVersion.current() < javaVersion) {
         toolchain.languageVersion = JavaLanguageVersion.of(targetJavaVersion)
     }
-    archivesBaseName = project.archives_base_name
     withSourcesJar()
 }
 
+tasks.matching { it.name == "sourcesJar" }.configureEach {
+    dependsOn tasks.named("processConditionalSources")
+}
+
 jar {
+    archiveFileName = "mtr-freight-${project.version}-${targetMc}-fabric.jar"
     from("LICENSE") {
-        rename { "${it}_${project.archivesBaseName}" }
+        rename { "${it}_${base.archivesName.get()}" }
     }
+}
+
+tasks.matching { it.name == "remapJar" }.configureEach {
+    archiveFileName = "mtr-freight-${project.version}-${targetMc}-fabric.jar"
 }
 
 publishing {

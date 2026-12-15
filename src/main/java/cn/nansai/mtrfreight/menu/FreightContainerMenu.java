@@ -3,6 +3,7 @@ package cn.nansai.mtrfreight.menu;
 import cn.nansai.mtrfreight.blockentity.FreightContainerBlockEntity;
 import cn.nansai.mtrfreight.FreightConfig;
 import cn.nansai.mtrfreight.inventory.FreightContainerInventory;
+import cn.nansai.mtrfreight.mtr.ServerCompat;
 import cn.nansai.mtrfreight.registry.ModMenus;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -39,7 +40,7 @@ public class FreightContainerMenu extends AbstractContainerMenu {
         this.stationName = buf.readUtf();
         this.pending = buf.readVarInt();
         final int size = FreightConfig.get().containerSlots;
-        this.inventory = new FreightContainerInventory(playerInventory.player.level(), pos, size, stationId);
+        this.inventory = new FreightContainerInventory(ServerCompat.playerLevel(playerInventory.player), pos, size, stationId);
         addContainerSlots();
         addPlayerSlots(playerInventory);
     }

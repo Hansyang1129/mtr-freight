@@ -2,10 +2,10 @@
 
 > Minecraft Transit Railway 4 货运附属模组
 >
-> 状态：0.2.3 测试构建  
-> 最后更新：2026-12-15  
-> 当前构建：0.2.3  
-> 目标版本：Minecraft 1.20.1 / Fabric / MTR 4.0.4  
+> 状态：0.3.0 多版本构建
+> 最后更新：2026-12-16
+> 当前构建：0.3.0
+> 目标版本：Minecraft 1.18.2 / 1.19.2 / 1.19.4 / 1.20.1 / 1.20.4 · Fabric · MTR 4.0.4 · MTRFares 1.2.2
 > 工程目录：`D:\wrkspce\mtr-freight`  
 > 模组 ID：`mtr-freight`  
 > Java 包名：`cn.nansai.mtrfreight`
@@ -138,49 +138,58 @@ sequenceDiagram
 
 | 组件 | 版本 | 说明 |
 |---|---|---|
-| Minecraft | 1.20.1 | 固定 |
-| Fabric Loader | ≥ 0.15.0 | 与 MTR 4.0.4 一致 |
-| Fabric API | 1.20.1 对应版本 | 必需 |
-| Java | 17 | 编译与运行 |
-| Gradle | 8.x | 由 Loom 决定 |
-| Fabric Loom | 1.7-SNAPSHOT | 复用 `realticketing` 模板 |
-| MTR | 4.0.4（`>=4.0.4 <4.1`） | 硬依赖，本地 jar |
-| MTRFares | 1.2.0（`>=1.2.0`） | 硬依赖，本地 jar；钱包、账单与路线规则 |
+| Minecraft | 1.18.2 / 1.19.2 / 1.19.4 / 1.20.1 / 1.20.4 | 每个目标生成独立 jar，`minecraft` 精确匹配 |
+| Fabric Loader | ≥ 0.16.13 | 五个目标统一 |
+| Fabric API | 按目标选择 | 1.18.2 `0.77.0+1.18.2`；1.19.2 `0.77.0+1.19.2`；1.19.4 `0.87.2+1.19.4`；1.20.1 `0.92.5+1.20.1`；1.20.4 `0.97.3+1.20.4` |
+| Java | 17 | 编译与运行（class major 61） |
+| Gradle | 8.8 | Gradle Wrapper |
+| Fabric Loom | 1.7-SNAPSHOT | 所有目标统一 |
+| MTR | 4.0.4（`>=4.0.4 <4.1`） | 硬依赖；1.20.1 可用 `libs/`，其余从 `../_mtrbuild/_mtr_jars` 读取 |
+| MTRFares | 1.2.2（`>=1.2.2`） | 硬依赖；五个目标均使用 `libs/mtrfares/MTRFares-1.2.2-<mc>Fabric.jar`；钱包、账单与路线规则 |
 
-### 3.2 依赖策略
+### 3.2 依赖策略与多版本构建
 
 ```groovy
-// build.gradle
+// build.gradle（节选）
+def targetMc = providers.gradleProperty("mc_version").getOrElse("1.20.1")
 dependencies {
-    minecraft "com.mojang:minecraft:1.20.1"
+    minecraft "com.mojang:minecraft:${targetMc}"
     mappings loom.officialMojangMappings()
-    modImplementation "net.fabricmc:fabric-loader:0.16.13"
-    modImplementation "net.fabricmc.fabric-api:fabric-api:0.92.5+1.20.1"
-
-    // MTR：硬依赖，本地 jar
-    modImplementation files("libs/MTR-fabric-4.0.4+1.20.1.jar")
-
-    // MTRFares：硬依赖，钱包与定价后端
-    modImplementation files("libs/mtrfares-1.2.0.jar")
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${targetFabricVersion}"
+    modImplementation files(mtrJar)          // MTR-fabric-4.0.4+<mc>.jar
+    modImplementation files(mtrfaresJar)     // MTRFares-1.2.2-<mc>Fabric.jar
 }
 ```
 
-`fabric.mod.json`：
+`fabric.mod.json` 按目标展开：
 
 ```json
 {
   "depends": {
     "fabricloader": ">=0.16.13",
     "fabric-api": "*",
-    "minecraft": "~1.20.1",
+    "minecraft": "${minecraft_version}",
     "java": ">=17",
     "mtr": ">=4.0.4 <4.1",
-    "mtrfares": ">=1.2.0"
+    "mtrfares": ">=1.2.2"
   }
 }
 ```
 
-MTRFares 现在是硬依赖：`FareService` 直接实例化 `MtrFaresFareProvider`，不再有 `NoopFareProvider` 或 `requireFares` 开关。未安装时 Fabric 会在启动阶段拒绝加载，避免运行到打包界面才报错。
+MTRFares 1.2.2 已支持全部五个 Fabric 目标，因此 0.3.0 不再需要内置无钱包计价：五个目标统一硬依赖 MTRFares，`FareService` 直接实例化 `MtrFaresFareProvider`。适配器已更新到 1.2.2 API：`JourneyManager` 的玩家参数使用 MTR 映射类 `ServerPlayerEntity`，账单明细使用 `BillSnapshot.BreakdownLine`。
+
+多版本源码仍只有一套，通过 `build_process.gradle` 的 `//#if MC_VERSION >= ...` 条件编译，以及 `GuiCompat`、`RegistryCompat`、`BlockCompat`、`ServerCompat`、`ScreenUtil` 兼容层处理版本差异。完整构建命令为 `python build_release.py`；单目标为 `gradlew.bat clean build -Pmc_version=1.19.4`。
+
+### 3.3 版本差异矩阵（0.3.0）
+
+| 目标 | 渲染 | 注册表/创造页 | 其他差异 |
+|---|---|---|---|
+| 1.18.2 | `PoseStack` + `GuiComponent`；渐变用条带填充 | `Registry.BLOCK/ITEM/...`；`FabricItemGroupBuilder` | 旧版 `Button` 构造器；`CommandRegistrationCallback` v1；`Player.getLevel()`；`Properties.of(Material.STONE)` |
+| 1.19.2 | 同 1.18.2 | 同 1.18.2 | 旧版 `Button` 构造器；命令 v2；`Player.getLevel()`；`Properties.of(Material.STONE)` |
+| 1.19.4 | `PoseStack` + `GuiComponent`；渐变用条带填充 | `BuiltInRegistries`；`FabricItemGroup.builder(id)`（无创造页注册表） | `Button.builder`；`Player.getLevel()`；`Properties.of(Material.STONE)` |
+| 1.20.1 | `GuiGraphics` 基线（两参背景） | `BuiltInRegistries` 含 `CREATIVE_MODE_TAB`；`CreativeModeTab.builder` | `player.level()` / `serverLevel()`；`SavedData` 三参 `computeIfAbsent`；`Properties.of()` |
+| 1.20.4 | `GuiGraphics`；三参 `renderBackground` | 同 1.20.1 | `BaseEntityBlock.codec()` + `simpleCodec`；`SavedData.Factory` + `DataFixTypes`；新版 `ObjectSelectionList`（5 参构造、`setX`、无 `setRenderTopAndBottom`） |
 
 ---
 
@@ -1109,7 +1118,7 @@ JourneyManager.recordPayment(
 
 ### 12.5 MTRFares 硬依赖与定价模式
 
-- MTRFares 1.2.0 必须安装；未安装时 Fabric 在启动阶段拒绝加载，不提供“免费打包”回退。
+- MTRFares 1.2.2 必须安装；未安装时 Fabric 在启动阶段拒绝加载，不提供“免费打包”回退。五个 Fabric 目标全部接入同一钱包/账单后端。
 - 每个交路在 MTR 路线编辑界面有两个复选框：
   - “货运交路”：是否允许该交路承运包裹。
   - “独立货运定价”：`true` 用 mtr-freight 的货运公式（默认，客货混运必须使用）；`false` 用 MTRFares 的路线规则/路线组。
@@ -1118,17 +1127,18 @@ JourneyManager.recordPayment(
 
 ### 12.6 版本兼容
 
-- 以 `mtrfares-1.2.0.jar` 为准：
+- 以 `MTRFares-1.2.2-<mc>Fabric.jar` 为准：
   - `MtrFaresMod.getConfig()`
   - `FareConfig.findRuleForKey(String routeKey)`
   - `FareConfig.findGroupForKey(String routeKey)`
   - `FareEngine.compute(FareConfig, RouteRule, String routeKey, String ruleName, Journey)`
   - `FareEngine.format(FareConfig, int cents)`
-  - `JourneyManager.getBalance(ServerPlayer)`
-  - `JourneyManager.setBalance(ServerPlayer, int)`
-  - `JourneyManager.recordPayment(UUID, String reason, int cents, int legs, List<String> breakdown)`
-- 1.1.x 的余额接口是 UUID 版本，不做兼容。
-- `fabric.mod.json` 要求 `mtrfares >=1.2.0`（硬依赖）。
+  - `JourneyManager.getBalance(org.mtr.mapping.holder.ServerPlayerEntity)`（用 MTR 映射包装类）
+  - `JourneyManager.setBalance(org.mtr.mapping.holder.ServerPlayerEntity, int)`
+  - `JourneyManager.recordPayment(UUID, String reason, int cents, int legs, List<BillSnapshot.BreakdownLine>)`
+  - `FareEngine.FareResult.breakdown` 为 `List<BillSnapshot.BreakdownLine>`
+- 1.1.x 的余额接口是 UUID 版本，不做兼容；1.2.0 的 `List<String>` 明细在 1.2.2 已改为 `BreakdownLine`，适配器负责转换。
+- `fabric.mod.json` 要求 `mtrfares >=1.2.2`（硬依赖）。
 - 若未来 MTRFares 改接口，只需改 `MtrFaresFareProvider`，不影响核心逻辑。
 
 ---
@@ -1692,6 +1702,10 @@ v1 已注册 `/mtrcargo`（所有玩家可用，打开货运状态面板）。�
 - 2026-12-15 实车复测（干净母本 + 注入 A/B）：A 为 X 线 `站4 → 站2`，B 为 Y 线 `站2 → 站1`。00:55:45 模拟追赶中，A 在站4 装车、B 在站2 装车；B 在站3（与站1 同组）卸货，A 在 `handleStop ... terminal=true departure=478` 后立即于站2 卸货，早于下一次 departure 479 的站台停站。全程 `disappeared=0`，`MTRF terminal` 44 次、`depot enter` 88 次（仅状态转换日志），无停站事件风暴。
 - 2026-12-15 测试注意：测试地图连通组为 `{站1, 站3, 站4}`，站2 独立。单段计划若起点和终点同组（如站3→站1），加载时 `stateForStation` 会直接判 `DELIVERED`，不能用来测终到；需改用跨组计划（如站2→站1，但 Y 线会先在站3 落入同组而提前卸货）。X 线 `站4→站2` 是当前地图上唯一能覆盖终到事件的组合。
 - 待补测：`customPricing=false` 时按 MTRFares 路线规则计价；`allowNegative=false` 时余额不足拒绝打包（两者都需要客户端 GUI 操作，专用服务器无法覆盖）。
+- 2026-12-16 多版本改造（0.3.0）：引入 `-Pmc_version` 目标矩阵、`build_process.gradle` 条件编译与 `build_release.py` 全量脚本；MTRFares 升级到 1.2.2，五个 Fabric 目标统一接入钱包/账单。兼容层覆盖 `PoseStack/GuiGraphics`、旧版 `Button`、`Registry`/`BuiltInRegistries`、`FabricItemGroupBuilder`/`FabricItemGroup`/`CreativeModeTab`、命令 v1/v2、`Component` 静态工厂、`Player.getLevel()`/`serverLevel()`、`BlockBehaviour.Properties.of(Material)`、1.20.4 `BaseEntityBlock.codec`/`SavedData.Factory`/新版列表控件，以及 1.18.2 私有 `BlockEntitySupplier` 的反射桥接。
+- 2026-12-16 全量构建：`python build_release.py` 五个目标全部通过元数据、Java 17 major 61、mixins/入口类/`MtrFaresFareProvider` 校验，输出 `dist/0.3.0/` 五个 jar 与 `SHA256SUMS.txt`。
+- 2026-12-16 服务端冒烟：1.18.2、1.19.2、1.19.4、1.20.1、1.20.4 均通过 `runServer` 启动至世界完成（MTR Freight 初始化、MTR bridge active、MTRFares 1.2.2 加载，无 Mixin 或致命异常）；1.18.2 反射创建 BlockEntityType 已在真实服务端验证。
+- 待补测：各版本客户端 GUI 打开、路线编辑复选框、打包/拆包/运输/扣费全流程（需要客户端操作；编译与专用服务器冒烟已覆盖公共注册、Mixin 应用目标和 MTRFares 加载）。
 
 ---
 
@@ -1818,7 +1832,7 @@ v1 已注册 `/mtrcargo`（所有玩家可用，打开货运状态面板）。�
 | `EditRouteScreen` | `init2()` | 货运复选框注入 |
 | `EditNameColorScreenBase` | `protected T data` | 当前编辑的 Route |
 
-### 附录 B：MTRFares 1.2.0 关键类与方法
+### 附录 B：MTRFares 1.2.2 关键类与方法
 
 | 类 | 方法/字段 | 用途 |
 |---|---|---|
@@ -1826,9 +1840,10 @@ v1 已注册 `/mtrcargo`（所有玩家可用，打开货运状态面板）。�
 | `FareConfig` | `currency`, `chargeEnabled`, `allowNegative`, `chargeUnconfigured`, `showFareDetails`, `defaultRouteRule`, `groups`, `findRuleForKey()`, `findGroupForKey()` | 计费配置 |
 | `RouteRule` | `enabled`, `baseFareCents`, `pricing`, `perKmCents`, `zoneStepCents`, `minFareCents`, `maxFareCents`, `multNormal/LightRail/HighSpeed`, `stationSurcharges`, `segmentSurcharges`, `multiplierFor()` | 规则 |
 | `FareEngine` | `compute(FareConfig, RouteRule, String routeKey, String ruleName, Journey)`, `format(FareConfig, int)`, `typeName(String)` | 计费/格式化 |
-| `FareEngine.FareResult` | `totalCents`, `breakdown`, `ruleName`, `charged`, `note` | 结果 |
+| `FareEngine.FareResult` | `totalCents`, `List<BillSnapshot.BreakdownLine> breakdown`, `ruleName`, `charged`, `note` | 结果 |
+| `BillSnapshot.BreakdownLine` | `literal(String)`, `of(key, args...)`, `toText()` | 账单明细 |
 | `Journey` | `(dimension, routeId, routeHexId, routeTypeName, sidingHexId)`, `addStation(id, name, zone)`, `distanceMeters`, `minZone`, `maxZone` | 行程 |
-| `JourneyManager` | `getBalance(ServerPlayerEntity)`, `setBalance(ServerPlayerEntity, int)`, `recordPayment(UUID, String, int cents, int legs, List<String>)` | 余额/账单 |
+| `JourneyManager` | `getBalance(ServerPlayerEntity)`, `setBalance(ServerPlayerEntity, int)`, `recordPayment(UUID, String, int cents, int legs, List<BillSnapshot.BreakdownLine>)` | 余额/账单（玩家参数为 MTR 映射包装类） |
 
 ### 附录 C：本地参考路径
 
@@ -1841,15 +1856,15 @@ v1 已注册 `/mtrcargo`（所有玩家可用，打开货运状态面板）。�
 | 核心 Mixin 示例 | `D:\wrkspce\mtr4fix\src\main\java\cn\nansai\mtr4fix\mixin\VehicleStopMixin.java` |
 | Fabric 构建模板 | `D:\wrkspce\realticketing\build.gradle` |
 | MTR 本地 jar | `D:\wrkspce\_mtrbuild\_mtr_jars\MTR-fabric-4.0.4+1.20.1.jar` |
-| MTRFares 本地 jar | `D:\wrkspce\mtr-freight\libs\mtrfares-1.2.0.jar` |
-| MTRFares 反编译源码 | `D:\wrkspce\tools\mtrfares-src` |
+| MTRFares 本地 jar | `D:\wrkspce\mtr-freight\libs\mtrfares\MTRFares-1.2.2-<mc>Fabric.jar`；原始发布目录 `D:\wrkspce\_mtrfares-releases\1.2.2\` |
+| MTRFares 多版本源码 | `D:\wrkspce\mtrfares-adapted\src\main\java\com\mtrfares` |
 | MTRFares 运行时配置 | `D:\wrkspce\mtr-freight\run\config\mtrfares\` |
 
 ### 附录 D：决策记录
 
 | 决策 | 选择 | 说明 |
 |---|---|---|
-| 目标版本 | MC 1.20.1 + Fabric + MTR 4.0.4 | 用户确认 |
+| 目标版本 | MC 1.18.2 / 1.19.2 / 1.19.4 / 1.20.1 / 1.20.4 × Fabric（0.3.0）；Forge 后续阶段 | 用户确认 |
 | 开关位置 | `EditRouteScreen` | 用户确认，按 routeId 绑定 |
 | 开关权限 | 所有玩家 | 用户确认；服务端校验并记录日志 |
 | 打包方式 | 独立打包台 + 货柜 | 用户确认 |

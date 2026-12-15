@@ -1,5 +1,7 @@
 package cn.nansai.mtrfreight.mixin;
 
+import cn.nansai.mtrfreight.util.ComponentCompat;
+
 import cn.nansai.mtrfreight.client.ClientFreightNetwork;
 import cn.nansai.mtrfreight.client.ClientFreightState;
 import cn.nansai.mtrfreight.client.screen.FreightPricingScreen;
@@ -45,7 +47,7 @@ public abstract class EditRouteScreenMixin {
         }
         final CheckboxWidgetExtension checkbox = new CheckboxWidgetExtension(20, 204, 160, 20, true,
                 checked -> ClientFreightNetwork.toggleRoute(mtrfreight$routeId, checked));
-        checkbox.setMessage2(Text.of(Component.translatable("screen.mtr-freight.freight_route").getString()));
+        checkbox.setMessage2(Text.of(ComponentCompat.translatable("screen.mtr-freight.freight_route").getString()));
         ((ScreenExtension) (Object) this).addChild(new ClickableWidget(checkbox));
         mtrfreight$freightCheckbox = checkbox;
 
@@ -55,12 +57,12 @@ public abstract class EditRouteScreenMixin {
                 mtrfreight$pricingButton.visible = checked;
             }
         });
-        pricing.setMessage2(Text.of(Component.translatable("screen.mtr-freight.custom_pricing").getString()));
+        pricing.setMessage2(Text.of(ComponentCompat.translatable("screen.mtr-freight.custom_pricing").getString()));
         ((ScreenExtension) (Object) this).addChild(new ClickableWidget(pricing));
         mtrfreight$pricingCheckbox = pricing;
 
         final ButtonWidgetExtension pricingButton = new ButtonWidgetExtension(185, 224, 90, 20,
-                Component.translatable("screen.mtr-freight.freight_pricing_settings").getString(),
+                ComponentCompat.translatable("screen.mtr-freight.freight_pricing_settings").getString(),
                 button -> mtrfreight$openPricingScreen());
         ((ScreenExtension) (Object) this).addChild(new ClickableWidget(pricingButton));
         mtrfreight$pricingButton = pricingButton;

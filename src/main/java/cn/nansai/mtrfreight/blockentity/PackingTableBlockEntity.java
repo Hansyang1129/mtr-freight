@@ -1,5 +1,7 @@
 package cn.nansai.mtrfreight.blockentity;
 
+import cn.nansai.mtrfreight.util.ComponentCompat;
+
 import cn.nansai.mtrfreight.freight.PackageNbt;
 import cn.nansai.mtrfreight.menu.PackingTableMenu;
 import cn.nansai.mtrfreight.mtr.MtrDataAccess;
@@ -174,7 +176,7 @@ public class PackingTableBlockEntity extends BlockEntity implements ExtendedScre
 
     @Override
     public Component getDisplayName() {
-        final Component base = Component.translatable("block.mtr-freight.packing_table");
+        final Component base = ComponentCompat.translatable("block.mtr-freight.packing_table");
         final String name = getStationName();
         return name.isEmpty() ? base : base.copy().append(" · ").append(name);
     }

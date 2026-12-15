@@ -1,9 +1,14 @@
 package cn.nansai.mtrfreight.client.screen;
 
+import cn.nansai.mtrfreight.util.ComponentCompat;
+
 import cn.nansai.mtrfreight.freight.FreightPlanner;
 import net.minecraft.client.Minecraft;
+//#if MC_VERSION >= 12000
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
+//#else
+import com.mojang.blaze3d.vertex.PoseStack;
+//#endif
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.gui.screens.Screen;
@@ -21,7 +26,7 @@ public class DestinationScreen extends Screen {
     private String filter = "";
 
     public DestinationScreen(PackingTableScreen parent, List<FreightPlanner.CatalogEntry> all, String currency) {
-        super(Component.translatable("gui.mtr-freight.destination_title"));
+        super(ComponentCompat.translatable("gui.mtr-freight.destination_title"));
         this.parent = parent;
         this.all = all;
         this.currency = currency == null ? "" : currency;
@@ -29,7 +34,7 @@ public class DestinationScreen extends Screen {
 
     @Override
     protected void init() {
-        search = new EditBox(font, width / 2 - 150, 28, 300, 20, Component.translatable("gui.mtr-freight.search"));
+        search = new EditBox(font, width / 2 - 150, 28, 300, 20, ComponentCompat.translatable("gui.mtr-freight.search"));
         search.setResponder(value -> {
             filter = value == null ? "" : value;
             rebuild();
@@ -38,10 +43,14 @@ public class DestinationScreen extends Screen {
         final int listTop = 56;
         final int listBottom = Math.max(listTop + 44, height - 40);
         list = new StationList(minecraft, 300, listTop, listBottom, 22);
+//#if MC_VERSION >= 12004
+        list.setX(width / 2 - 150);
+//#else
         list.setLeftPos(width / 2 - 150);
+//#endif
         addRenderableWidget(list);
-        addRenderableWidget(Button.builder(Component.translatable("gui.mtr-freight.close"), button -> onClose())
-                .bounds(width / 2 - 50, height - 32, 100, 20).build());
+        addRenderableWidget(ScreenUtil.button(width / 2 - 50, height - 32, 100, 20,
+                ComponentCompat.translatable("gui.mtr-freight.close"), button -> onClose()));
         rebuild();
     }
 
@@ -64,10 +73,14 @@ public class DestinationScreen extends Screen {
     }
 
     @Override
+//#if MC_VERSION >= 12000
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(graphics);
+//#else
+    public void render(PoseStack graphics, int mouseX, int mouseY, float partialTick) {
+//#endif
+        GuiCompat.renderBackground(this, graphics, mouseX, mouseY, partialTick);
         super.render(graphics, mouseX, mouseY, partialTick);
-        graphics.drawCenteredString(font, title, width / 2, 10, 0xFFFFFF);
+        GuiCompat.drawCenteredString(graphics, font, title, width / 2, 10, 0xFFFFFF);
     }
 
     @Override
@@ -91,12 +104,12 @@ public class DestinationScreen extends Screen {
 
     private String statusText(FreightPlanner.CatalogEntry entry) {
         return switch (entry.status()) {
-            case DIRECT -> Component.translatable("gui.mtr-freight.status.direct").getString();
-            case TRANSFER -> Component.translatable("gui.mtr-freight.status.transfer", entry.transfers()).getString();
-            case NO_CONTAINER -> Component.translatable("gui.mtr-freight.status.no_container").getString();
-            case NO_FREIGHT_ROUTE -> Component.translatable("gui.mtr-freight.status.no_freight_route").getString();
-            case UNREACHABLE -> Component.translatable("gui.mtr-freight.status.unreachable").getString();
-            case SELF -> Component.translatable("gui.mtr-freight.status.self").getString();
+            case DIRECT -> ComponentCompat.translatable("gui.mtr-freight.status.direct").getString();
+            case TRANSFER -> ComponentCompat.translatable("gui.mtr-freight.status.transfer", entry.transfers()).getString();
+            case NO_CONTAINER -> ComponentCompat.translatable("gui.mtr-freight.status.no_container").getString();
+            case NO_FREIGHT_ROUTE -> ComponentCompat.translatable("gui.mtr-freight.status.no_freight_route").getString();
+            case UNREACHABLE -> ComponentCompat.translatable("gui.mtr-freight.status.unreachable").getString();
+            case SELF -> ComponentCompat.translatable("gui.mtr-freight.status.self").getString();
         };
     }
 
@@ -105,14 +118,18 @@ public class DestinationScreen extends Screen {
             return statusText(entry);
         }
         if (!entry.fareKnown()) {
-            return statusText(entry) + " - " + Component.translatable("gui.mtr-freight.fare_unknown").getString();
+            return statusText(entry) + " - " + ComponentCompat.translatable("gui.mtr-freight.fare_unknown").getString();
         }
         return statusText(entry) + " - " + String.format("%.2f %s", entry.minFareCents() / 100.0D, currency);
     }
 
     private final class StationList extends ObjectSelectionList<StationRow> {
         StationList(Minecraft minecraft, int width, int top, int bottom, int itemHeight) {
+//#if MC_VERSION >= 12004
+            super(minecraft, width, bottom - top, top, itemHeight);
+//#else
             super(minecraft, width, DestinationScreen.this.height, top, bottom, itemHeight);
+//#endif
         }
 
         void clear() {
@@ -130,7 +147,11 @@ public class DestinationScreen extends Screen {
 
         @Override
         protected int getScrollbarPosition() {
+//#if MC_VERSION >= 12004
+            return getX() + getWidth() - 6;
+//#else
             return x0 + width - 6;
+//#endif
         }
     }
 
@@ -142,15 +163,21 @@ public class DestinationScreen extends Screen {
         }
 
         @Override
+//#if MC_VERSION >= 12000
         public void render(GuiGraphics graphics, int index, int top, int left, int width, int height,
                            int mouseX, int mouseY, boolean hovered, float delta) {
+//#else
+        public void render(PoseStack graphics, int index, int top, int left, int width, int height,
+                           int mouseX, int mouseY, boolean hovered, float delta) {
+//#endif
             if (hovered || entry.selectable()) {
-                graphics.fill(left, top, left + width, top + height, entry.selectable() ? 0x30FFFFFF : 0x20000000);
+                GuiCompat.fill(graphics, left, top, left + width, top + height,
+                        entry.selectable() ? 0x30FFFFFF : 0x20000000);
             }
             final int color = entry.selectable() ? 0xFFFFFF : 0x808080;
-            graphics.drawString(font, entry.name(), left + 4, top + 7, color, false);
+            GuiCompat.drawString(graphics, font, entry.name(), left + 4, top + 7, color, false);
             final String fare = fareText(entry);
-            graphics.drawString(font, fare, left + width - font.width(fare) - 4, top + 7, color, false);
+            GuiCompat.drawString(graphics, font, fare, left + width - font.width(fare) - 4, top + 7, color, false);
         }
 
         @Override
@@ -164,7 +191,7 @@ public class DestinationScreen extends Screen {
 
         @Override
         public Component getNarration() {
-            return Component.literal(entry.name());
+            return ComponentCompat.literal(entry.name());
         }
     }
 }

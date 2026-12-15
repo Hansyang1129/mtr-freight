@@ -4,15 +4,17 @@ import cn.nansai.mtrfreight.mtr.MtrDataAccess;
 import com.mtrfares.MtrFaresMod;
 import com.mtrfares.config.FareConfig;
 import com.mtrfares.fare.FareEngine;
+import com.mtrfares.net.BillSnapshot;
 import com.mtrfares.tracking.Journey;
 import com.mtrfares.tracking.JourneyManager;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import org.mtr.mapping.holder.ServerPlayerEntity;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/** Direct MTRFares 1.2.0 adapter. This class is only loaded when MTRFares exists. */
+/** Direct MTRFares 1.2.2 adapter. */
 public final class MtrFaresFareProvider implements FareProvider {
     @Override
     public boolean available() {
@@ -28,7 +30,7 @@ public final class MtrFaresFareProvider implements FareProvider {
     @Override
     public int balance(ServerPlayer player) {
         try {
-            return JourneyManager.getBalance(player);
+            return JourneyManager.getBalance(mapped(player));
         } catch (Throwable ignored) {
             return -1;
         }
@@ -50,7 +52,8 @@ public final class MtrFaresFareProvider implements FareProvider {
                 final int base = FreightPricing.customBaseCents(distanceMeters, routePricing);
                 final int total = FreightPricing.applyMultiplier(base, multiplier);
                 return new Quote(total, true,
-                        FreightPricing.breakdown(base, total, multiplier, distanceMeters, config, routePricing));
+                        FreightPricing.breakdown(base, total, multiplier, distanceMeters, routePricing,
+                                cents -> FareEngine.format(config, cents)));
             }
             final String dimension = MtrDataAccess.dimensionString(level);
             final String routeKey = dimension + "/" + route.hexId();
@@ -61,7 +64,12 @@ public final class MtrFaresFareProvider implements FareProvider {
                 journey.addStation(stop.stationId(), stop.stationName(), stop.zone());
             }
             final FareEngine.FareResult result = FareEngine.compute(config, config.findRuleForKey(routeKey), routeKey, route.name(), journey);
-            final List<String> breakdown = result.breakdown == null ? new ArrayList<>() : new ArrayList<>(result.breakdown);
+            final List<String> breakdown = new ArrayList<>();
+            if (result.breakdown != null) {
+                for (BillSnapshot.BreakdownLine line : result.breakdown) {
+                    breakdown.add(line == null || line.toText() == null ? "" : line.toText().getString());
+                }
+            }
             final int total = FreightPricing.applyMultiplier(Math.max(0, result.totalCents), multiplier);
             if (multiplier != 1.0D) {
                 breakdown.add(String.format("Quantity multiplier: x%.2f -> %s", multiplier, FareEngine.format(config, total)));
@@ -85,13 +93,14 @@ public final class MtrFaresFareProvider implements FareProvider {
         if (!config.allowNegative && balance < totalCents) {
             return ChargeResult.fail("gui.mtr-freight.error.insufficient_balance");
         }
+        final ServerPlayerEntity mapped = mapped(player);
         try {
-            JourneyManager.setBalance(player, balance - totalCents);
-            JourneyManager.recordPayment(player.getUUID(), reason, totalCents, legs, breakdown);
+            JourneyManager.setBalance(mapped, balance - totalCents);
+            JourneyManager.recordPayment(player.getUUID(), reason, totalCents, legs, toBreakdownLines(breakdown));
             return ChargeResult.ok(true, balance - totalCents);
         } catch (Throwable throwable) {
             try {
-                JourneyManager.setBalance(player, balance);
+                JourneyManager.setBalance(mapped, balance);
             } catch (Throwable ignored) {
             }
             return ChargeResult.fail("gui.mtr-freight.error.charge_failed");
@@ -104,8 +113,23 @@ public final class MtrFaresFareProvider implements FareProvider {
             return;
         }
         try {
-            JourneyManager.setBalance(player, JourneyManager.getBalance(player) + totalCents);
+            final ServerPlayerEntity mapped = mapped(player);
+            JourneyManager.setBalance(mapped, JourneyManager.getBalance(mapped) + totalCents);
         } catch (Throwable ignored) {
         }
+    }
+
+    private static ServerPlayerEntity mapped(ServerPlayer player) {
+        return new ServerPlayerEntity(player);
+    }
+
+    private static List<BillSnapshot.BreakdownLine> toBreakdownLines(List<String> lines) {
+        final List<BillSnapshot.BreakdownLine> result = new ArrayList<>();
+        if (lines != null) {
+            for (String line : lines) {
+                result.add(BillSnapshot.BreakdownLine.literal(line == null ? "" : line));
+            }
+        }
+        return result;
     }
 }

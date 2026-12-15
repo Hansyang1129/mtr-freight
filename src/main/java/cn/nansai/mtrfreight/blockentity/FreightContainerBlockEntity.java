@@ -1,5 +1,7 @@
 package cn.nansai.mtrfreight.blockentity;
 
+import cn.nansai.mtrfreight.util.ComponentCompat;
+
 import cn.nansai.mtrfreight.freight.ContainerRecord;
 import cn.nansai.mtrfreight.freight.FreightState;
 import cn.nansai.mtrfreight.menu.FreightContainerMenu;
@@ -89,7 +91,7 @@ public class FreightContainerBlockEntity extends BlockEntity implements Extended
 
     @Override
     public Component getDisplayName() {
-        final Component base = Component.translatable("block.mtr-freight.freight_container");
+        final Component base = ComponentCompat.translatable("block.mtr-freight.freight_container");
         final String name = getStationName();
         return name.isEmpty() ? base : base.copy().append(" · ").append(name);
     }

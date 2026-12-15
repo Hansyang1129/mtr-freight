@@ -1,0 +1,97 @@
+// Lightweight conditional source preprocessing.
+//
+// Directives (must be on their own line):
+//   //#if MC_VERSION >= 12000
+//   //#elseif MC_VERSION >= 11904
+//   //#else
+//   //#endif
+//   //#if WITH_MTRFARES
+//
+// Supported comparisons: >=, <=, ==, !=, <, >
+
+def evaluateCondition(String condStr, int mcVersionInt, Map<String, Boolean> vars) {
+    def upper = condStr.trim().toUpperCase()
+    def matcher = upper =~ /^MC_VERSION\s*(>=|<=|==|!=|<|>)\s*"?(\d+)"?$/
+    if (matcher.matches()) {
+        def op = matcher.group(1)
+        def target = matcher.group(2) as int
+        switch (op) {
+            case ">=": return mcVersionInt >= target
+            case "<=": return mcVersionInt <= target
+            case "==": return mcVersionInt == target
+            case "!=": return mcVersionInt != target
+            case ">": return mcVersionInt > target
+            case "<": return mcVersionInt < target
+        }
+    }
+    if (vars != null && vars.containsKey(upper)) {
+        return vars[upper]
+    }
+    throw new GradleException("Unknown conditional expression: " + condStr)
+}
+
+def processConditionalFile(File inputFile, File outputFile, int mcVersionInt, Map<String, Boolean> vars) {
+    def stack = []
+    def outputLines = []
+
+    def active = {
+        !stack.any { entry -> !entry.active }
+    }
+
+    inputFile.eachLine("UTF-8") { rawLine ->
+        def line = rawLine.trim()
+
+        if (line.startsWith("//#if ")) {
+            def value = evaluateCondition(line.substring(6).trim(), mcVersionInt, vars)
+            stack.add([taken: value, active: value])
+            return
+        }
+
+        if (line.startsWith("//#elseif ")) {
+            if (stack.isEmpty()) {
+                throw new GradleException("Unexpected //#elseif in " + inputFile)
+            }
+            def entry = stack[-1]
+            if (entry.taken) {
+                entry.active = false
+            } else {
+                def value = evaluateCondition(line.substring(10).trim(), mcVersionInt, vars)
+                entry.taken = value
+                entry.active = value
+            }
+            return
+        }
+
+        if (line == "//#else") {
+            if (stack.isEmpty()) {
+                throw new GradleException("Unexpected //#else in " + inputFile)
+            }
+            def entry = stack[-1]
+            entry.active = !entry.taken
+            entry.taken = true
+            return
+        }
+
+        if (line == "//#endif") {
+            if (stack.isEmpty()) {
+                throw new GradleException("Unexpected //#endif in " + inputFile)
+            }
+            stack.remove(stack.size() - 1)
+            return
+        }
+
+        if (active()) {
+            outputLines.add(rawLine)
+        }
+    }
+
+    if (!stack.isEmpty()) {
+        throw new GradleException("Unclosed //#if in " + inputFile)
+    }
+
+    outputFile.parentFile.mkdirs()
+    outputFile.setText(outputLines.join("\n") + "\n", "UTF-8")
+}
+
+ext.evaluateCondition = this.&evaluateCondition
+ext.processConditionalFile = this.&processConditionalFile
