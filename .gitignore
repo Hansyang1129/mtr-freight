@@ -1,0 +1,20 @@
+# Gradle
+.gradle/
+build/
+
+# Minecraft run directory (worlds, logs, local configs)
+run/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Logs and crash files
+*.log
+hs_err_pid*
+replay_pid*
+
+# OS
+.DS_Store
+Thumbs.db

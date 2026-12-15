@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "id": "mtr-freight",
+  "version": "${version}",
+  "name": "MTR Freight",
+  "description": "Freight logistics for Minecraft Transit Railway 4: packing tables, freight containers, route-based cargo and restart-safe transit.",
+  "authors": [
+    "cn.nansai"
+  ],
+  "contact": {},
+  "license": "MIT",
+  "icon": "assets/mtr-freight/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "cn.nansai.mtrfreight.MtrFreight"
+    ],
+    "client": [
+      "cn.nansai.mtrfreight.MtrFreightClient"
+    ]
+  },
+  "mixins": [
+    {
+      "config": "mtrfreight.mixins.json",
+      "environment": "*"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "fabric-api": "*",
+    "minecraft": "~1.20.1",
+    "java": ">=17",
+    "mtr": ">=4.0.4 <4.1",
+    "mtrfares": ">=1.2.0"
+  }
+}

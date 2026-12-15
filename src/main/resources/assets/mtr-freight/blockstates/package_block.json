@@ -1,0 +1,7 @@
+{
+  "variants": {
+    "": {
+      "model": "mtr-freight:block/package_block"
+    }
+  }
+}

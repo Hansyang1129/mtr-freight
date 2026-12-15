@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "mtr-freight:freight_container",
+    "mtr-freight:packing_table"
+  ]
+}

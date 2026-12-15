@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "mtr-freight:block/packing_table_top",
+    "bottom": "mtr-freight:block/packing_table_bottom",
+    "side": "mtr-freight:block/packing_table_side"
+  }
+}
