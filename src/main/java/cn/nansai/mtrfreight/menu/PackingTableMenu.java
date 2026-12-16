@@ -20,7 +20,7 @@ public class PackingTableMenu extends AbstractContainerMenu {
     private final String stationName;
 
     public PackingTableMenu(int syncId, Inventory playerInventory, PackingTableBlockEntity blockEntity) {
-        super(ModMenus.PACKING_TABLE, syncId);
+        super(ModMenus.PACKING_TABLE.get(), syncId);
         this.inventory = new PackingTableInventory(blockEntity);
         this.pos = blockEntity.getBlockPos();
         this.stationId = blockEntity.getStationId();
@@ -29,7 +29,7 @@ public class PackingTableMenu extends AbstractContainerMenu {
     }
 
     public PackingTableMenu(int syncId, Inventory playerInventory, FriendlyByteBuf buf) {
-        super(ModMenus.PACKING_TABLE, syncId);
+        super(ModMenus.PACKING_TABLE.get(), syncId);
         this.pos = buf.readBlockPos();
         this.stationId = buf.readLong();
         this.stationName = buf.readUtf();

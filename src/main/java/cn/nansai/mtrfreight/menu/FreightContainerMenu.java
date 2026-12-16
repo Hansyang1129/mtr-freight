@@ -23,7 +23,7 @@ public class FreightContainerMenu extends AbstractContainerMenu {
     private final int pending;
 
     public FreightContainerMenu(int syncId, Inventory playerInventory, FreightContainerBlockEntity blockEntity) {
-        super(ModMenus.FREIGHT_CONTAINER, syncId);
+        super(ModMenus.FREIGHT_CONTAINER.get(), syncId);
         this.inventory = new FreightContainerInventory((ServerLevel) blockEntity.getLevel(), blockEntity);
         this.pos = blockEntity.getBlockPos();
         this.stationId = blockEntity.getStationId();
@@ -34,7 +34,7 @@ public class FreightContainerMenu extends AbstractContainerMenu {
     }
 
     public FreightContainerMenu(int syncId, Inventory playerInventory, FriendlyByteBuf buf) {
-        super(ModMenus.FREIGHT_CONTAINER, syncId);
+        super(ModMenus.FREIGHT_CONTAINER.get(), syncId);
         this.pos = buf.readBlockPos();
         this.stationId = buf.readLong();
         this.stationName = buf.readUtf();

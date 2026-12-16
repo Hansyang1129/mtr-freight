@@ -1,0 +1,197 @@
+plugins {
+    id "dev.architectury.loom" version "1.11-SNAPSHOT"
+    id "maven-publish"
+}
+
+def targets = [
+        "1.18.2": [mcInt: 11802, forge: "1.18.2-40.3.12", forgeMajor: 40, packFormat: 8],
+        "1.19.2": [mcInt: 11902, forge: "1.19.2-43.5.2", forgeMajor: 43, packFormat: 9],
+        "1.19.4": [mcInt: 11904, forge: "1.19.4-45.4.5", forgeMajor: 45, packFormat: 13],
+        "1.20.1": [mcInt: 12001, forge: "1.20.1-47.4.29", forgeMajor: 47, packFormat: 15],
+        "1.20.4": [mcInt: 12004, forge: "1.20.4-49.2.13", forgeMajor: 49, packFormat: 22],
+]
+
+def targetMc = providers.gradleProperty("mc_version").getOrElse("1.20.1")
+def target = targets[targetMc]
+if (target == null) {
+    throw new GradleException("Unsupported mc_version '${targetMc}'. Supported: ${targets.keySet().join(', ')}")
+}
+def targetMcInt = target.mcInt as int
+def targetForgeVersion = target.forge
+def targetForgeMajor = target.forgeMajor as int
+def targetPackFormat = target.packFormat as int
+
+def mtrJarsDir = providers.gradleProperty("mtr_jars_dir")
+        .map { file(it) }
+        .getOrElse(file("../../_mtrbuild/_mtr_jars"))
+def mtrJar = new File(mtrJarsDir, "MTR-forge-4.0.4+${targetMc}.jar")
+if (!mtrJar.exists()) {
+    throw new GradleException("Missing MTR Forge 4.0.4 jar for ${targetMc}: ${mtrJar}. " +
+            "Use -Pmtr_jars_dir=<directory>.")
+}
+
+def mtrfaresJar = file("../libs/mtrfares/MTRFares-1.2.2-${targetMc}Forge.jar")
+if (!mtrfaresJar.exists()) {
+    throw new GradleException("Missing MTRFares Forge 1.2.2 jar: ${mtrfaresJar}")
+}
+
+version = project.mod_version
+group = project.maven_group
+base {
+    archivesName = "mtr-freight"
+}
+
+apply from: "../build_process.gradle"
+
+repositories {
+    mavenCentral()
+    maven { url = "https://maven.minecraftforge.net/" }
+    maven { url = "https://repo.spongepowered.org/repository/maven-public/" }
+    maven { url = "https://maven.fabricmc.net/" }
+    maven { url = "https://maven.architectury.dev/" }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${targetMc}"
+    mappings loom.officialMojangMappings()
+    forge "net.minecraftforge:forge:${targetForgeVersion}"
+    modImplementation files(mtrJar)
+    modImplementation files(mtrfaresJar)
+}
+
+if (targetMc == "1.20.4") {
+    // Loom's server run config excludes the LWJGL main jars but keeps Forge's LWJGL
+    // native module jars, which makes Forge 49.2's JPMS bootstrap fail on unresolved
+    // org.lwjgl.* modules. Marking the main modules as server libraries keeps the
+    // dev server classpath consistent for `runServer`.
+    configurations.matching { it.name == "minecraftServerRuntimeLibraries" }.configureEach { cfg ->
+        def deps = project.dependencies
+        ["lwjgl", "lwjgl-glfw", "lwjgl-opengl", "lwjgl-stb", "lwjgl-tinyfd", "lwjgl-jemalloc", "lwjgl-openal"].each { module ->
+            cfg.dependencies.add(deps.create("org.lwjgl:${module}:3.3.2"))
+        }
+    }
+}
+
+if (targetMc == "1.18.2") {
+    loom {
+        forge {
+            accessTransformer file("../src/platform/forge/accesswidener/accesstransformer.cfg")
+        }
+    }
+}
+
+loom {
+    forge {
+        mixinConfig "mtrfreight.mixins.json"
+    }
+    runs {
+        client {
+            client()
+            runDir "run/${targetMc}/client"
+        }
+        server {
+            server()
+            runDir "run/${targetMc}/server"
+        }
+    }
+}
+
+def conditionalOutDir = layout.buildDirectory.dir("generated/sources/conditional/java")
+def commonSourceDir = file("../src/main/java")
+def platformSourceDir = file("../src/platform/forge/java")
+
+tasks.register("processConditionalSources") {
+    group = "build"
+    description = "Expands //#if MC_VERSION branches for Forge ${targetMc} into generated sources."
+    inputs.dir(commonSourceDir)
+    inputs.dir(platformSourceDir)
+    inputs.property("mc_version_int", targetMcInt)
+    outputs.dir(conditionalOutDir)
+    doLast {
+        def outRoot = conditionalOutDir.get().asFile
+        if (outRoot.exists()) {
+            outRoot.deleteDir()
+        }
+        outRoot.mkdirs()
+        def vars = [WITH_MTRFARES: true, FABRIC: false, FORGE: true]
+        [commonSourceDir, platformSourceDir].each { File inRoot ->
+            if (!inRoot.exists()) {
+                return
+            }
+            fileTree(inRoot).matching { include "**/*.java" }.each { File input ->
+                def relative = inRoot.toPath().relativize(input.toPath()).toString()
+                def output = new File(outRoot, relative)
+                processConditionalFile(input, output, targetMcInt, vars)
+            }
+        }
+    }
+}
+
+sourceSets {
+    main {
+        java {
+            srcDirs = [conditionalOutDir.get().asFile]
+        }
+        resources {
+            srcDirs = [file("../src/main/resources"), file("../src/platform/forge/resources")]
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    dependsOn tasks.named("processConditionalSources")
+    options.encoding = "UTF-8"
+    options.release = 17
+}
+
+tasks.matching { it.name == "sourcesJar" }.configureEach {
+    dependsOn tasks.named("processConditionalSources")
+}
+
+processResources {
+    inputs.property "version", project.version
+    inputs.property "minecraft_version", targetMc
+    inputs.property "forge_loader_major", targetForgeMajor
+    inputs.property "pack_format", targetPackFormat
+    filteringCharset "UTF-8"
+    exclude "fabric.mod.json"
+
+    filesMatching("META-INF/mods.toml") {
+        expand "version": project.version,
+                "minecraft_version": targetMc,
+                "forge_loader_major": targetForgeMajor
+    }
+    filesMatching("pack.mcmeta") {
+        expand "pack_format": targetPackFormat
+    }
+    if (targetMc == "1.18.2") {
+        from("../src/platform/forge/accesswidener/accesstransformer.cfg") {
+            into("META-INF")
+        }
+    }
+}
+
+java {
+    withSourcesJar()
+}
+
+def outputJarName = "mtr-freight-${project.version}-${targetMc}-forge.jar"
+
+jar {
+    archiveFileName = outputJarName
+    from("../LICENSE") {
+        rename { "${it}_${base.archivesName.get()}" }
+    }
+}
+
+tasks.matching { it.name == "remapJar" }.configureEach {
+    archiveFileName = outputJarName
+}
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            from components.java
+        }
+    }
+}

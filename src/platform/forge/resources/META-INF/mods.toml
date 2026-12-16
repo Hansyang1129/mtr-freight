@@ -1,0 +1,39 @@
+modLoader = "javafml"
+loaderVersion = "[${forge_loader_major},)"
+license = "MIT"
+
+[[mods]]
+modId = "mtrfreight"
+version = "${version}"
+displayName = "MTR Freight"
+authors = "cn.nansai"
+description = "Freight logistics for Minecraft Transit Railway 4: packing tables, freight containers, route-based cargo and restart-safe transit."
+logoFile = "assets/mtr-freight/icon.png"
+
+[[dependencies.mtrfreight]]
+modId = "forge"
+mandatory = true
+versionRange = "[${forge_loader_major},)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.mtrfreight]]
+modId = "minecraft"
+mandatory = true
+versionRange = "[${minecraft_version}]"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.mtrfreight]]
+modId = "mtr"
+mandatory = true
+versionRange = "[4.0.4,4.1)"
+ordering = "AFTER"
+side = "BOTH"
+
+[[dependencies.mtrfreight]]
+modId = "mtrfares"
+mandatory = true
+versionRange = "[1.2.2,)"
+ordering = "AFTER"
+side = "BOTH"

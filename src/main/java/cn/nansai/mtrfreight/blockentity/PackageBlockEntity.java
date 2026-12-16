@@ -13,7 +13,7 @@ public class PackageBlockEntity extends BlockEntity {
     private transient boolean unpacking;
 
     public PackageBlockEntity(BlockPos pos, BlockState state) {
-        super(ModBlockEntities.PACKAGE_BLOCK, pos, state);
+        super(ModBlockEntities.PACKAGE_BLOCK.get(), pos, state);
     }
 
     public ItemStack getPackage() {

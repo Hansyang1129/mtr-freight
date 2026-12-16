@@ -6,8 +6,8 @@ import cn.nansai.mtrfreight.freight.ContainerRecord;
 import cn.nansai.mtrfreight.freight.FreightState;
 import cn.nansai.mtrfreight.menu.FreightContainerMenu;
 import cn.nansai.mtrfreight.mtr.MtrDataAccess;
+import cn.nansai.mtrfreight.platform.FreightMenuProvider;
 import cn.nansai.mtrfreight.registry.ModBlockEntities;
-import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
@@ -20,12 +20,12 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-public class FreightContainerBlockEntity extends BlockEntity implements ExtendedScreenHandlerFactory {
+public class FreightContainerBlockEntity extends BlockEntity implements FreightMenuProvider {
     private long stationId;
     private String stationName = "";
 
     public FreightContainerBlockEntity(BlockPos pos, BlockState state) {
-        super(ModBlockEntities.FREIGHT_CONTAINER, pos, state);
+        super(ModBlockEntities.FREIGHT_CONTAINER.get(), pos, state);
     }
 
     public long getStationId() {
@@ -102,7 +102,7 @@ public class FreightContainerBlockEntity extends BlockEntity implements Extended
     }
 
     @Override
-    public void writeScreenOpeningData(ServerPlayer player, FriendlyByteBuf buf) {
+    public void writeOpeningData(ServerPlayer player, FriendlyByteBuf buf) {
         refreshStation();
         buf.writeBlockPos(worldPosition);
         buf.writeLong(stationId);

@@ -13,10 +13,10 @@
   "environment": "*",
   "entrypoints": {
     "main": [
-      "cn.nansai.mtrfreight.MtrFreight"
+      "cn.nansai.mtrfreight.fabric.MtrFreightFabric"
     ],
     "client": [
-      "cn.nansai.mtrfreight.MtrFreightClient"
+      "cn.nansai.mtrfreight.fabric.MtrFreightFabricClient"
     ]
   },
   "mixins": [

@@ -5,11 +5,11 @@ plugins {
 
 // Supported Fabric targets. Select one with -Pmc_version=<version> (default 1.20.1).
 def targets = [
-        "1.18.2": [mcInt: 11802, fabric: "0.77.0+1.18.2"],
-        "1.19.2": [mcInt: 11902, fabric: "0.77.0+1.19.2"],
-        "1.19.4": [mcInt: 11904, fabric: "0.87.2+1.19.4"],
-        "1.20.1": [mcInt: 12001, fabric: "0.92.5+1.20.1"],
-        "1.20.4": [mcInt: 12004, fabric: "0.97.3+1.20.4"],
+        "1.18.2": [mcInt: 11802, fabric: "0.77.0+1.18.2", packFormat: 8],
+        "1.19.2": [mcInt: 11902, fabric: "0.77.0+1.19.2", packFormat: 9],
+        "1.19.4": [mcInt: 11904, fabric: "0.87.2+1.19.4", packFormat: 13],
+        "1.20.1": [mcInt: 12001, fabric: "0.92.5+1.20.1", packFormat: 15],
+        "1.20.4": [mcInt: 12004, fabric: "0.97.3+1.20.4", packFormat: 22],
 ]
 
 def targetMc = providers.gradleProperty("mc_version").getOrElse("1.20.1")
@@ -19,6 +19,7 @@ if (target == null) {
 }
 def targetMcInt = target.mcInt as int
 def targetFabricVersion = target.fabric
+def targetPackFormat = target.packFormat as int
 
 def mtrJarsDir = providers.gradleProperty("mtr_jars_dir")
         .map { file(it) }
@@ -78,6 +79,13 @@ dependencies {
     modImplementation files(mtrfaresJar)
 }
 
+if (targetMc == "1.18.2") {
+    loom {
+        accessWidenerPath = file("src/platform/fabric/accesswidener/mtr-freight-1.18.2.accesswidener")
+    }
+    sourceSets.main.resources.srcDir("src/platform/fabric/accesswidener")
+}
+
 loom {
     runs {
         client {
@@ -93,24 +101,32 @@ loom {
 
 def conditionalOutDir = layout.buildDirectory.dir("generated/sources/conditional/java")
 
+def commonSourceDir = file("src/main/java")
+def platformSourceDir = file("src/platform/fabric/java")
+
 tasks.register("processConditionalSources") {
     group = "build"
     description = "Expands //#if MC_VERSION branches for ${targetMc} into generated sources."
-    inputs.dir("src/main/java")
+    inputs.dir(commonSourceDir)
+    inputs.dir(platformSourceDir)
     inputs.property("mc_version_int", targetMcInt)
     outputs.dir(conditionalOutDir)
     doLast {
-        def inRoot = file("src/main/java")
         def outRoot = conditionalOutDir.get().asFile
         if (outRoot.exists()) {
             outRoot.deleteDir()
         }
         outRoot.mkdirs()
-        def vars = [WITH_MTRFARES: true]
-        fileTree(inRoot).matching { include "**/*.java" }.each { File input ->
-            def relative = inRoot.toPath().relativize(input.toPath()).toString()
-            def output = new File(outRoot, relative)
-            processConditionalFile(input, output, targetMcInt, vars)
+        def vars = [WITH_MTRFARES: true, FABRIC: true, FORGE: false]
+        [commonSourceDir, platformSourceDir].each { File inRoot ->
+            if (!inRoot.exists()) {
+                return
+            }
+            fileTree(inRoot).matching { include "**/*.java" }.each { File input ->
+                def relative = inRoot.toPath().relativize(input.toPath()).toString()
+                def output = new File(outRoot, relative)
+                processConditionalFile(input, output, targetMcInt, vars)
+            }
         }
     }
 }
@@ -137,6 +153,17 @@ processResources {
         expand "version": project.version,
                 "minecraft_version": targetMc,
                 "loader_version": project.loader_version
+    }
+    filesMatching("pack.mcmeta") {
+        expand "pack_format": targetPackFormat
+    }
+    if (targetMc == "1.18.2") {
+        doLast {
+            def metaFile = layout.buildDirectory.file("resources/main/fabric.mod.json").get().asFile
+            def meta = new groovy.json.JsonSlurper().parse(metaFile, "UTF-8")
+            meta.accessWidener = "mtr-freight-1.18.2.accesswidener"
+            metaFile.setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(meta)) + "\n", "UTF-8")
+        }
     }
 }
 

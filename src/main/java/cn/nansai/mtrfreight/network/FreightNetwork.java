@@ -4,9 +4,9 @@ import cn.nansai.mtrfreight.MtrFreight;
 import cn.nansai.mtrfreight.freight.CargoEntry;
 import cn.nansai.mtrfreight.freight.FreightPlanner;
 import cn.nansai.mtrfreight.freight.PlanSegment;
+import cn.nansai.mtrfreight.platform.Platform;
 import cn.nansai.mtrfreight.service.PackingService;
-import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
@@ -38,7 +38,7 @@ public final class FreightNetwork {
     }
 
     public static void registerServer() {
-        ServerPlayNetworking.registerGlobalReceiver(CHANNEL, (server, player, handler, buf, sender) -> {
+        Platform.registerServerReceiver(CHANNEL, (server, player, buf) -> {
             try {
                 final byte type = buf.readByte();
                 switch (type) {
@@ -95,7 +95,7 @@ public final class FreightNetwork {
 
     public static void sendRouteState(ServerPlayer player, long routeId, boolean enabled, boolean customPricing,
                                       int baseFareCents, int perKmCents, int minFareCents, int maxFareCents) {
-        final FriendlyByteBuf buf = PacketByteBufs.create();
+        final FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         buf.writeByte(S2C_ROUTE_STATE);
         buf.writeLong(routeId);
         buf.writeBoolean(enabled);
@@ -104,11 +104,11 @@ public final class FreightNetwork {
         buf.writeInt(perKmCents);
         buf.writeInt(minFareCents);
         buf.writeInt(maxFareCents);
-        ServerPlayNetworking.send(player, CHANNEL, buf);
+        Platform.sendToPlayer(player, CHANNEL, buf);
     }
 
     public static void sendCatalog(ServerPlayer player, BlockPos pos, FreightPlanner.Catalog catalog, int balance, String currency) {
-        final FriendlyByteBuf buf = PacketByteBufs.create();
+        final FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         buf.writeByte(S2C_CATALOG);
         buf.writeBlockPos(pos);
         buf.writeVarInt(catalog.revision() == 0 ? 1 : (int) catalog.revision());
@@ -127,12 +127,12 @@ public final class FreightNetwork {
             buf.writeVarInt(entry.transfers());
             buf.writeBoolean(entry.fareKnown());
         }
-        ServerPlayNetworking.send(player, CHANNEL, buf);
+        Platform.sendToPlayer(player, CHANNEL, buf);
     }
 
     public static void sendPlans(ServerPlayer player, BlockPos pos, long destinationStationId, String destinationName,
                                  List<FreightPlanner.PlanQuote> plans) {
-        final FriendlyByteBuf buf = PacketByteBufs.create();
+        final FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         buf.writeByte(S2C_PLANS);
         buf.writeBlockPos(pos);
         buf.writeLong(destinationStationId);
@@ -161,11 +161,11 @@ public final class FreightNetwork {
                 buf.writeUtf(segment.dimension);
             }
         }
-        ServerPlayNetworking.send(player, CHANNEL, buf);
+        Platform.sendToPlayer(player, CHANNEL, buf);
     }
 
     public static void sendCargo(ServerPlayer player, List<CargoEntry> entries) {
-        final FriendlyByteBuf buf = PacketByteBufs.create();
+        final FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         buf.writeByte(S2C_CARGO);
         buf.writeVarInt(entries.size());
         for (CargoEntry entry : entries) {
@@ -182,16 +182,16 @@ public final class FreightNetwork {
             buf.writeBoolean(entry.farePaid());
             buf.writeLong(entry.createdAt());
         }
-        ServerPlayNetworking.send(player, CHANNEL, buf);
+        Platform.sendToPlayer(player, CHANNEL, buf);
     }
 
     public static void sendResult(ServerPlayer player, PackingService.ActionResult result) {
-        final FriendlyByteBuf buf = PacketByteBufs.create();
+        final FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         buf.writeByte(S2C_RESULT);
         buf.writeBoolean(result.success());
         buf.writeUtf(result.key());
         buf.writeUtf(result.arg());
-        ServerPlayNetworking.send(player, CHANNEL, buf);
+        Platform.sendToPlayer(player, CHANNEL, buf);
     }
 
     public static void sendError(ServerPlayer player, String key) {

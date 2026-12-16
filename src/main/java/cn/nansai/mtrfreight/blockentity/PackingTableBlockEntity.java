@@ -5,8 +5,8 @@ import cn.nansai.mtrfreight.util.ComponentCompat;
 import cn.nansai.mtrfreight.freight.PackageNbt;
 import cn.nansai.mtrfreight.menu.PackingTableMenu;
 import cn.nansai.mtrfreight.mtr.MtrDataAccess;
+import cn.nansai.mtrfreight.platform.FreightMenuProvider;
 import cn.nansai.mtrfreight.registry.ModBlockEntities;
-import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -24,7 +24,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import java.util.ArrayList;
 import java.util.List;
 
-public class PackingTableBlockEntity extends BlockEntity implements ExtendedScreenHandlerFactory {
+public class PackingTableBlockEntity extends BlockEntity implements FreightMenuProvider {
     public static final int INPUT_SLOTS = 9;
     public static final int OUTPUT_SLOT = 9;
     public static final int UNPACK_SLOT = 10;
@@ -35,7 +35,7 @@ public class PackingTableBlockEntity extends BlockEntity implements ExtendedScre
     private String stationName = "";
 
     public PackingTableBlockEntity(BlockPos pos, BlockState state) {
-        super(ModBlockEntities.PACKING_TABLE, pos, state);
+        super(ModBlockEntities.PACKING_TABLE.get(), pos, state);
         for (int i = 0; i < slots.length; i++) {
             slots[i] = ItemStack.EMPTY;
         }
@@ -187,7 +187,7 @@ public class PackingTableBlockEntity extends BlockEntity implements ExtendedScre
     }
 
     @Override
-    public void writeScreenOpeningData(ServerPlayer player, FriendlyByteBuf buf) {
+    public void writeOpeningData(ServerPlayer player, FriendlyByteBuf buf) {
         refreshStation();
         buf.writeBlockPos(worldPosition);
         buf.writeLong(stationId);

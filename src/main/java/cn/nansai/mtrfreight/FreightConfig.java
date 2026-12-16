@@ -1,8 +1,8 @@
 package cn.nansai.mtrfreight;
 
+import cn.nansai.mtrfreight.platform.Platform;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import net.fabricmc.loader.api.FabricLoader;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -51,7 +51,7 @@ public final class FreightConfig {
     }
 
     public static void load() {
-        final Path path = FabricLoader.getInstance().getConfigDir().resolve("mtr-freight.json");
+        final Path path = Platform.configDir().resolve("mtr-freight.json");
         FreightConfig config = new FreightConfig();
         if (Files.isRegularFile(path)) {
             try (Reader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {

@@ -1,8 +1,7 @@
 package cn.nansai.mtrfreight.registry;
 
-import cn.nansai.mtrfreight.util.ComponentCompat;
-
 import cn.nansai.mtrfreight.MtrFreight;
+import cn.nansai.mtrfreight.fabric.RegistryCompat;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.CreativeModeTab;
@@ -12,12 +11,12 @@ import net.minecraft.world.item.ItemStack;
 /** Modern registry-backed creative tab (1.20+). */
 public final class ModCreativeTabs {
     public static final CreativeModeTab FREIGHT = CreativeModeTab.builder(CreativeModeTab.Row.TOP, 0)
-            .title(ComponentCompat.translatable("itemGroup.mtr-freight"))
-            .icon(() -> new ItemStack(ModBlocks.PACKING_TABLE))
+            .title(Component.translatable("itemGroup.mtr-freight"))
+            .icon(() -> new ItemStack(ModBlocks.PACKING_TABLE.get()))
             .displayItems((parameters, output) -> {
-                output.accept(ModBlocks.FREIGHT_CONTAINER);
-                output.accept(ModBlocks.PACKING_TABLE);
-                output.accept(ModItems.PACKAGE);
+                output.accept(ModBlocks.FREIGHT_CONTAINER.get());
+                output.accept(ModBlocks.PACKING_TABLE.get());
+                output.accept(ModItems.PACKAGE.get());
             })
             .build();
 
@@ -35,12 +34,12 @@ import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 public final class ModCreativeTabs {
     public static final CreativeModeTab FREIGHT = FabricItemGroup.builder(
                     new ResourceLocation(MtrFreight.MOD_ID, "freight"))
-            .title(ComponentCompat.translatable("itemGroup.mtr-freight"))
-            .icon(() -> new ItemStack(ModBlocks.PACKING_TABLE))
+            .title(Component.translatable("itemGroup.mtr-freight"))
+            .icon(() -> new ItemStack(ModBlocks.PACKING_TABLE.get()))
             .displayItems((parameters, output) -> {
-                output.accept(ModBlocks.FREIGHT_CONTAINER);
-                output.accept(ModBlocks.PACKING_TABLE);
-                output.accept(ModItems.PACKAGE);
+                output.accept(ModBlocks.FREIGHT_CONTAINER.get());
+                output.accept(ModBlocks.PACKING_TABLE.get());
+                output.accept(ModItems.PACKAGE.get());
             })
             .build();
 
@@ -57,11 +56,11 @@ import net.fabricmc.fabric.api.client.itemgroup.FabricItemGroupBuilder;
 public final class ModCreativeTabs {
     public static final CreativeModeTab FREIGHT = FabricItemGroupBuilder.create(
                     new ResourceLocation(MtrFreight.MOD_ID, "freight"))
-            .icon(() -> new ItemStack(ModBlocks.PACKING_TABLE))
+            .icon(() -> new ItemStack(ModBlocks.PACKING_TABLE.get()))
             .appendItems(stacks -> {
-                stacks.add(new ItemStack(ModBlocks.FREIGHT_CONTAINER));
-                stacks.add(new ItemStack(ModBlocks.PACKING_TABLE));
-                stacks.add(new ItemStack(ModItems.PACKAGE));
+                stacks.add(new ItemStack(ModBlocks.FREIGHT_CONTAINER.get()));
+                stacks.add(new ItemStack(ModBlocks.PACKING_TABLE.get()));
+                stacks.add(new ItemStack(ModItems.PACKAGE.get()));
             })
             .build();
 

@@ -2,12 +2,12 @@
 
 > Minecraft Transit Railway 4 货运附属模组
 >
-> 状态：0.3.0 多版本构建
+> 状态：0.3.1 十目标发布
 > 最后更新：2026-12-16
-> 当前构建：0.3.0
-> 目标版本：Minecraft 1.18.2 / 1.19.2 / 1.19.4 / 1.20.1 / 1.20.4 · Fabric · MTR 4.0.4 · MTRFares 1.2.2
+> 当前构建：0.3.1
+> 目标版本：Minecraft 1.18.2 / 1.19.2 / 1.19.4 / 1.20.1 / 1.20.4 · Fabric / Forge · MTR 4.0.4 · MTRFares 1.2.2
 > 工程目录：`D:\wrkspce\mtr-freight`  
-> 模组 ID：`mtr-freight`  
+> 模组 ID：Fabric `mtr-freight`；Forge `mtrfreight`（注册表命名空间与资源仍为 `mtr-freight`）
 > Java 包名：`cn.nansai.mtrfreight`
 
 ---
@@ -139,13 +139,14 @@ sequenceDiagram
 | 组件 | 版本 | 说明 |
 |---|---|---|
 | Minecraft | 1.18.2 / 1.19.2 / 1.19.4 / 1.20.1 / 1.20.4 | 每个目标生成独立 jar，`minecraft` 精确匹配 |
-| Fabric Loader | ≥ 0.16.13 | 五个目标统一 |
+| Fabric Loader | ≥ 0.16.13 | 五个 Fabric 目标统一；Forge 目标不需要 |
 | Fabric API | 按目标选择 | 1.18.2 `0.77.0+1.18.2`；1.19.2 `0.77.0+1.19.2`；1.19.4 `0.87.2+1.19.4`；1.20.1 `0.92.5+1.20.1`；1.20.4 `0.97.3+1.20.4` |
+| Forge | 按目标选择 | 1.18.2 `40.3.12`；1.19.2 `43.5.2`；1.19.4 `45.4.5`；1.20.1 `47.4.29`；1.20.4 `49.2.13`（Forge `loaderVersion` 分别为 `[40,)` / `[43,)` / `[45,)` / `[47,)` / `[49,)`） |
 | Java | 17 | 编译与运行（class major 61） |
 | Gradle | 8.8 | Gradle Wrapper |
-| Fabric Loom | 1.7-SNAPSHOT | 所有目标统一 |
-| MTR | 4.0.4（`>=4.0.4 <4.1`） | 硬依赖；1.20.1 可用 `libs/`，其余从 `../_mtrbuild/_mtr_jars` 读取 |
-| MTRFares | 1.2.2（`>=1.2.2`） | 硬依赖；五个目标均使用 `libs/mtrfares/MTRFares-1.2.2-<mc>Fabric.jar`；钱包、账单与路线规则 |
+| Fabric Loom / Architectury Loom | 1.7-SNAPSHOT / 1.11-SNAPSHOT | Fabric 根工程 / Forge 嵌套工程 `forge/` |
+| MTR | 4.0.4（`>=4.0.4 <4.1`） | 硬依赖；Fabric 1.20.1 可用 `libs/`，其余 Fabric 与全部 Forge 从 `../_mtrbuild/_mtr_jars` 读取（`MTR-fabric-...` / `MTR-forge-...`） |
+| MTRFares | 1.2.2（`>=1.2.2`） | 硬依赖；Fabric 使用 `libs/mtrfares/MTRFares-1.2.2-<mc>Fabric.jar`，Forge 使用 `libs/mtrfares/MTRFares-1.2.2-<mc>Forge.jar`；钱包、账单与路线规则 |
 
 ### 3.2 依赖策略与多版本构建
 
@@ -177,9 +178,15 @@ dependencies {
 }
 ```
 
-MTRFares 1.2.2 已支持全部五个 Fabric 目标，因此 0.3.0 不再需要内置无钱包计价：五个目标统一硬依赖 MTRFares，`FareService` 直接实例化 `MtrFaresFareProvider`。适配器已更新到 1.2.2 API：`JourneyManager` 的玩家参数使用 MTR 映射类 `ServerPlayerEntity`，账单明细使用 `BillSnapshot.BreakdownLine`。
+MTRFares 1.2.2 已支持全部五个 Fabric 目标；0.3.1 起 Forge 目标同样硬依赖 MTRFares。`FareService` 直接实例化 `MtrFaresFareProvider`。适配器已更新到 1.2.2 API：`JourneyManager` 的玩家参数使用 MTR 映射类 `ServerPlayerEntity`，账单明细使用 `BillSnapshot.BreakdownLine`。
 
-多版本源码仍只有一套，通过 `build_process.gradle` 的 `//#if MC_VERSION >= ...` 条件编译，以及 `GuiCompat`、`RegistryCompat`、`BlockCompat`、`ServerCompat`、`ScreenUtil` 兼容层处理版本差异。完整构建命令为 `python build_release.py`；单目标为 `gradlew.bat clean build -Pmc_version=1.19.4`。
+多版本源码仍只有一套：公共代码位于 `src/main/java`，Fabric 平台代码位于 `src/platform/fabric/java`，Forge 平台代码位于 `src/platform/forge/java`。两边都通过 `build_process.gradle` 的 `//#if MC_VERSION >= ...` 条件编译；版本差异由平台实现与 `GuiCompat`、`BlockCompat`、`ServerCompat`、`ComponentCompat`、`BlockEntityCompat`、`RegistryEntry` 等兼容层处理。
+
+Forge 构建使用独立的嵌套 Gradle 工程 `forge/`（Architectury Loom `1.11-SNAPSHOT`，`loom.platform=forge`，官方 Mojang mappings，不依赖 Architectury API 运行时）。Forge 的方块/物品/方块实体/菜单/创造页使用 `Platform` 的延迟 `RegistryEntry` 注册：对象在 Forge 注册事件中创建，避免 Forge 模块构造阶段触发 “Registry is already frozen”；Fabric 平台在模组初始化时立即解析并注册同一套 `RegistryEntry`。Forge 1.18.2 额外附带 `META-INF/accesstransformer.cfg`，Fabric 1.18.2 附带 access widener，均用于公开 `BlockEntityType$BlockEntitySupplier`，从而直接调用 `BlockEntityType.Builder.of`（修复 0.3.0 1.18.2 Fabric 依赖反射字符串在生产环境失效的问题）。
+
+完整构建命令为 `python build_release.py`（默认 10 个目标）；单目标为 `gradlew.bat clean build -Pmc_version=1.19.4`（Fabric）或 `gradlew.bat -p forge clean build -Pmc_version=1.19.4`（Forge）。
+
+> **MTRFares Forge 入口**：官方 MTRFares 1.2.2 的 Forge 包在 2026-12-16 重新构建后已包含 `@Mod("mtrfares")` 入口类（`com.mtrfares.forge.MtrFaresForgeMod`）。更早的 Forge 包缺少入口类，Forge 会报 `constructed 0 mods: [], but had 1 mods specified: [mtrfares]`；使用 2026-12-16 之后重新构建的 MTRFares 1.2.2 Forge jar 即可正常加载。
 
 ### 3.3 版本差异矩阵（0.3.0）
 
@@ -190,6 +197,18 @@ MTRFares 1.2.2 已支持全部五个 Fabric 目标，因此 0.3.0 不再需要�
 | 1.19.4 | `PoseStack` + `GuiComponent`；渐变用条带填充 | `BuiltInRegistries`；`FabricItemGroup.builder(id)`（无创造页注册表） | `Button.builder`；`Player.getLevel()`；`Properties.of(Material.STONE)` |
 | 1.20.1 | `GuiGraphics` 基线（两参背景） | `BuiltInRegistries` 含 `CREATIVE_MODE_TAB`；`CreativeModeTab.builder` | `player.level()` / `serverLevel()`；`SavedData` 三参 `computeIfAbsent`；`Properties.of()` |
 | 1.20.4 | `GuiGraphics`；三参 `renderBackground` | 同 1.20.1 | `BaseEntityBlock.codec()` + `simpleCodec`；`SavedData.Factory` + `DataFixTypes`；新版 `ObjectSelectionList`（5 参构造、`setX`、无 `setRenderTopAndBottom`） |
+
+### 3.4 Forge 版本差异（0.3.1）
+
+| 目标 | 网络 | 菜单打开 | 创造页 | 注册/访问 |
+|---|---|---|---|---|
+| 1.18.2 | `NetworkRegistry.newSimpleChannel` / `SimpleChannel.registerMessage` | `NetworkHooks.openGui` | Forge 补丁构造 `CreativeModeTab(String)` + `fillItemList` | `DeferredRegister`；`META-INF/accesstransformer.cfg` 开放 `BlockEntityType$BlockEntitySupplier` |
+| 1.19.2 | 同 1.18.2 | `NetworkHooks.openScreen` | 同 1.18.2 | `DeferredRegister` |
+| 1.19.4 | 同 1.18.2 | `NetworkHooks.openScreen` | `CreativeModeTabEvent.Register` | `DeferredRegister` |
+| 1.20.1 | 同 1.18.2 | `NetworkHooks.openScreen` | `DeferredRegister<CreativeModeTab>` | `DeferredRegister`；官方 Mojang mappings |
+| 1.20.4 | `ChannelBuilder` / `SimpleChannel.messageBuilder` / `PacketDistributor` | `player.openMenu(provider, consumer)` | `DeferredRegister<CreativeModeTab>` | `DeferredRegister`；Forge 49.2 启动引导 |
+
+Forge 模组入口为 `cn.nansai.mtrfreight.forge.MtrFreightForge`（`@Mod("mtrfreight")`），客户端钩子通过 `DistExecutor.unsafeRunWhenOn(Dist.CLIENT, ...)` 延迟加载 `ForgeClientHooks`，服务端不会加载客户端屏幕类。
 
 ---
 
@@ -1706,6 +1725,11 @@ v1 已注册 `/mtrcargo`（所有玩家可用，打开货运状态面板）。�
 - 2026-12-16 全量构建：`python build_release.py` 五个目标全部通过元数据、Java 17 major 61、mixins/入口类/`MtrFaresFareProvider` 校验，输出 `dist/0.3.0/` 五个 jar 与 `SHA256SUMS.txt`。
 - 2026-12-16 服务端冒烟：1.18.2、1.19.2、1.19.4、1.20.1、1.20.4 均通过 `runServer` 启动至世界完成（MTR Freight 初始化、MTR bridge active、MTRFares 1.2.2 加载，无 Mixin 或致命异常）；1.18.2 反射创建 BlockEntityType 已在真实服务端验证。
 - 待补测：各版本客户端 GUI 打开、路线编辑复选框、打包/拆包/运输/扣费全流程（需要客户端操作；编译与专用服务器冒烟已覆盖公共注册、Mixin 应用目标和 MTRFares 加载）。
+- 2026-12-16 多加载器改造（0.3.1）：公共代码移至 `src/main/java`，Fabric/Forge 平台实现分别在 `src/platform/fabric/java`、`src/platform/forge/java`，Forge 独立嵌套 Gradle 工程位于 `forge/`（Architectury Loom 1.11-SNAPSHOT，官方 Mojang mappings）。`Platform` + `RegistryEntry` 将注册对象延迟到 Forge 注册事件中创建，解决 Forge 方块构造阶段 `Registry is already frozen`；1.18.2 Fabric 使用 access widener、1.18.2 Forge 使用 `META-INF/accesstransformer.cfg` 直接调用 `BlockEntityType.Builder.of`，修复 0.3.0 1.18.2 Fabric 生产环境反射字符串失效问题。
+- 2026-12-16 0.3.1 构建校验：`python build_release.py` 完整 10 目标全部通过元数据、Java 17 major 61、mixins/入口类/`MtrFaresFareProvider`/Forge refmap 校验，输出 `dist/0.3.1/` 十个 jar、`SHA256SUMS.txt` 与 `README-0.3.1.txt`。
+- 2026-12-16 0.3.1 服务端冒烟：Fabric 五目标与 Forge 五目标开发 `runServer` 全部启动至 `Done`，MTR bridge active、MTRFares 1.2.2 加载、无 Mixin/致命异常；Forge 五目标还通过官方 Forge installer 安装后的独立生产服务端冒烟（SRG 环境，1.18.2–1.20.4 全部通过）。
+- 2026-12-16 MTRFares Forge 入口修复：上游/邻居项目为 Forge 构建加入 `com.mtrfares.forge.MtrFaresForgeMod`（`@Mod("mtrfares")`）并重新构建 5 个 Forge jar；`libs/mtrfares/` 已同步该官方重建版，并据此重新完成 Forge 生产服务端冒烟。
+- 待补测：Forge 客户端 GUI / 网络包收发全流程（服务端注册、Mixin 应用、生产 SRG 环境已验证；客户端屏幕与 GUI 需客户端操作）。
 
 ---
 
@@ -1864,7 +1888,7 @@ v1 已注册 `/mtrcargo`（所有玩家可用，打开货运状态面板）。�
 
 | 决策 | 选择 | 说明 |
 |---|---|---|
-| 目标版本 | MC 1.18.2 / 1.19.2 / 1.19.4 / 1.20.1 / 1.20.4 × Fabric（0.3.0）；Forge 后续阶段 | 用户确认 |
+| 目标版本 | MC 1.18.2 / 1.19.2 / 1.19.4 / 1.20.1 / 1.20.4 × Fabric / Forge（0.3.0 Fabric；0.3.1 十目标） | 用户确认 |
 | 开关位置 | `EditRouteScreen` | 用户确认，按 routeId 绑定 |
 | 开关权限 | 所有玩家 | 用户确认；服务端校验并记录日志 |
 | 打包方式 | 独立打包台 + 货柜 | 用户确认 |

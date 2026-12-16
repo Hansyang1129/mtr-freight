@@ -8,6 +8,7 @@ import net.minecraft.world.level.block.state.BlockBehaviour;
 //#endif
 import cn.nansai.mtrfreight.blockentity.FreightContainerBlockEntity;
 import cn.nansai.mtrfreight.freight.FreightState;
+import cn.nansai.mtrfreight.platform.Platform;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -75,7 +76,7 @@ public class FreightContainerBlock extends BaseEntityBlock {
             return InteractionResult.CONSUME;
         }
         if (player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.openMenu(container);
+            Platform.openMenu(serverPlayer, container);
         }
         return InteractionResult.CONSUME;
     }

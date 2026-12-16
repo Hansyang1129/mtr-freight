@@ -7,6 +7,7 @@ import com.mojang.serialization.MapCodec;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 //#endif
 import cn.nansai.mtrfreight.blockentity.PackingTableBlockEntity;
+import cn.nansai.mtrfreight.platform.Platform;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -62,7 +63,7 @@ public class PackingTableBlock extends BaseEntityBlock {
             return InteractionResult.CONSUME;
         }
         if (player instanceof ServerPlayer serverPlayer) {
-            serverPlayer.openMenu(table);
+            Platform.openMenu(serverPlayer, table);
         }
         return InteractionResult.CONSUME;
     }

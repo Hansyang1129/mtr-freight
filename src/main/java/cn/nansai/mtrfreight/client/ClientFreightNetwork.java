@@ -7,8 +7,8 @@ import cn.nansai.mtrfreight.freight.CargoEntry;
 import cn.nansai.mtrfreight.freight.FreightPlanner;
 import cn.nansai.mtrfreight.freight.PlanSegment;
 import cn.nansai.mtrfreight.network.FreightNetwork;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
+import cn.nansai.mtrfreight.platform.Platform;
+import io.netty.buffer.Unpooled;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
@@ -22,8 +22,9 @@ public final class ClientFreightNetwork {
     }
 
     public static void registerClient() {
-        ClientPlayNetworking.registerGlobalReceiver(FreightNetwork.CHANNEL, (client, handler, buf, sender) -> {
+        Platform.registerClientReceiver(FreightNetwork.CHANNEL, buf -> {
             try {
+                final Minecraft client = Minecraft.getInstance();
                 final byte type = buf.readByte();
                 switch (type) {
                     case FreightNetwork.S2C_ROUTE_STATE -> {
@@ -131,75 +132,75 @@ public final class ClientFreightNetwork {
     }
 
     public static void toggleRoute(long routeId, boolean enabled) {
-        final FriendlyByteBuf buf = PacketByteBufs.create();
+        final FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         buf.writeByte(FreightNetwork.C2S_TOGGLE_ROUTE);
         buf.writeLong(routeId);
         buf.writeBoolean(enabled);
-        ClientPlayNetworking.send(FreightNetwork.CHANNEL, buf);
+        Platform.sendToServer(FreightNetwork.CHANNEL, buf);
     }
 
     public static void queryRoute(long routeId) {
-        final FriendlyByteBuf buf = PacketByteBufs.create();
+        final FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         buf.writeByte(FreightNetwork.C2S_QUERY_ROUTE);
         buf.writeLong(routeId);
-        ClientPlayNetworking.send(FreightNetwork.CHANNEL, buf);
+        Platform.sendToServer(FreightNetwork.CHANNEL, buf);
     }
 
     public static void setRoutePricing(long routeId, boolean customPricing) {
-        final FriendlyByteBuf buf = PacketByteBufs.create();
+        final FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         buf.writeByte(FreightNetwork.C2S_SET_ROUTE_PRICING);
         buf.writeLong(routeId);
         buf.writeBoolean(customPricing);
-        ClientPlayNetworking.send(FreightNetwork.CHANNEL, buf);
+        Platform.sendToServer(FreightNetwork.CHANNEL, buf);
     }
 
     public static void setRoutePricingValues(long routeId, int baseFareCents, int perKmCents,
                                              int minFareCents, int maxFareCents) {
-        final FriendlyByteBuf buf = PacketByteBufs.create();
+        final FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         buf.writeByte(FreightNetwork.C2S_SET_ROUTE_PRICING_VALUES);
         buf.writeLong(routeId);
         buf.writeInt(baseFareCents);
         buf.writeInt(perKmCents);
         buf.writeInt(minFareCents);
         buf.writeInt(maxFareCents);
-        ClientPlayNetworking.send(FreightNetwork.CHANNEL, buf);
+        Platform.sendToServer(FreightNetwork.CHANNEL, buf);
     }
 
     public static void requestCatalog(BlockPos pos) {
-        final FriendlyByteBuf buf = PacketByteBufs.create();
+        final FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         buf.writeByte(FreightNetwork.C2S_REQUEST_CATALOG);
         buf.writeBlockPos(pos);
-        ClientPlayNetworking.send(FreightNetwork.CHANNEL, buf);
+        Platform.sendToServer(FreightNetwork.CHANNEL, buf);
     }
 
     public static void requestPlans(BlockPos pos, long destinationStationId) {
-        final FriendlyByteBuf buf = PacketByteBufs.create();
+        final FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         buf.writeByte(FreightNetwork.C2S_REQUEST_PLANS);
         buf.writeBlockPos(pos);
         buf.writeLong(destinationStationId);
-        ClientPlayNetworking.send(FreightNetwork.CHANNEL, buf);
+        Platform.sendToServer(FreightNetwork.CHANNEL, buf);
     }
 
     public static void pack(BlockPos pos, long destinationStationId, long planId) {
-        final FriendlyByteBuf buf = PacketByteBufs.create();
+        final FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         buf.writeByte(FreightNetwork.C2S_PACK);
         buf.writeBlockPos(pos);
         buf.writeLong(destinationStationId);
         buf.writeLong(planId);
-        ClientPlayNetworking.send(FreightNetwork.CHANNEL, buf);
+        Platform.sendToServer(FreightNetwork.CHANNEL, buf);
     }
 
     public static void unpack(BlockPos pos) {
-        final FriendlyByteBuf buf = PacketByteBufs.create();
+        final FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         buf.writeByte(FreightNetwork.C2S_UNPACK);
         buf.writeBlockPos(pos);
-        ClientPlayNetworking.send(FreightNetwork.CHANNEL, buf);
+        Platform.sendToServer(FreightNetwork.CHANNEL, buf);
     }
 
     public static void requestCargo() {
-        final FriendlyByteBuf buf = PacketByteBufs.create();
+        final FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         buf.writeByte(FreightNetwork.C2S_REQUEST_CARGO);
-        ClientPlayNetworking.send(FreightNetwork.CHANNEL, buf);
+        Platform.sendToServer(FreightNetwork.CHANNEL, buf);
     }
 
     public static void message(String key, String arg) {

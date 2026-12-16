@@ -1,4 +1,4 @@
-package cn.nansai.mtrfreight.registry;
+package cn.nansai.mtrfreight.fabric;
 
 import net.minecraft.core.Registry;
 //#if MC_VERSION >= 11903
@@ -10,7 +10,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 
-/** Hides the 1.19.3 registry rename (Registry.X -> BuiltInRegistries.X). */
+/** Fabric registry-name compatibility (Registry.X on <1.19.3, BuiltInRegistries.X after). */
 public final class RegistryCompat {
     private RegistryCompat() {
     }

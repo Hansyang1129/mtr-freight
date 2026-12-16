@@ -15,7 +15,7 @@ public final class PackageNbt {
     }
 
     public static ItemStack createFullStack(PackageOrder order) {
-        final ItemStack stack = new ItemStack(ModItems.PACKAGE);
+        final ItemStack stack = new ItemStack(ModItems.PACKAGE.get());
         final CompoundTag root = new CompoundTag();
         root.put(ROOT, order.save());
         root.putBoolean(DISPLAY, false);
@@ -24,7 +24,7 @@ public final class PackageNbt {
     }
 
     public static boolean isPackage(ItemStack stack) {
-        return !stack.isEmpty() && stack.is(ModItems.PACKAGE);
+        return !stack.isEmpty() && stack.is(ModItems.PACKAGE.get());
     }
 
     public static boolean isFull(ItemStack stack) {

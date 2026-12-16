@@ -928,7 +928,7 @@ public final class FreightState extends SavedData {
             if (level == null || !level.isLoaded(record.pos())) {
                 continue;
             }
-            if (!level.getBlockState(record.pos()).is(ModBlocks.FREIGHT_CONTAINER)) {
+            if (!level.getBlockState(record.pos()).is(ModBlocks.FREIGHT_CONTAINER.get())) {
                 removeContainer(level, record.pos());
                 continue;
             }
