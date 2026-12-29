@@ -171,6 +171,15 @@ public final class FreightPlanner {
     }
 
     private static double distanceAlong(List<MtrDataAccess.RouteStop> stops, int from, int to) {
+        final double fromRouteDistance = stops.get(from).routeDistanceMeters();
+        final double toRouteDistance = stops.get(to).routeDistanceMeters();
+        if (Double.isFinite(fromRouteDistance) && Double.isFinite(toRouteDistance) && toRouteDistance >= fromRouteDistance) {
+            return toRouteDistance - fromRouteDistance;
+        }
+        return straightLineDistanceAlong(stops, from, to);
+    }
+
+    private static double straightLineDistanceAlong(List<MtrDataAccess.RouteStop> stops, int from, int to) {
         double distance = 0;
         for (int i = from; i < to; i++) {
             final MtrDataAccess.RouteStop a = stops.get(i);

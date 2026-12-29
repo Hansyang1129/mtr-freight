@@ -241,7 +241,7 @@ def main():
     args = parser.parse_args()
 
     props = read_properties(os.path.join(ROOT, "gradle.properties"))
-    version = props.get("mod_version", "0.3.1")
+    version = props.get("mod_version", "0.3.2")
     try:
         selected = select_targets(args.only)
     except ValueError as exc:

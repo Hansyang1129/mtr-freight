@@ -281,9 +281,12 @@ public final class MtrDataAccess {
             return null;
         }
         final List<RouteStop> stops = new ArrayList<>();
+        final List<Integer> stopRoutePlatformIndices = new ArrayList<>();
         try {
-            for (RoutePlatformData routePlatform : route.getRoutePlatforms()) {
-                final Platform platform = routePlatform.getPlatform();
+            final List<RoutePlatformData> routePlatforms = route.getRoutePlatforms();
+            for (int routePlatformIndex = 0; routePlatformIndex < routePlatforms.size(); routePlatformIndex++) {
+                final RoutePlatformData routePlatform = routePlatforms.get(routePlatformIndex);
+                final Platform platform = routePlatform == null ? null : routePlatform.getPlatform();
                 if (platform == null || platform.area == null || !platform.area.isValid()) {
                     continue;
                 }
@@ -294,7 +297,8 @@ public final class MtrDataAccess {
                     continue;
                 }
                 stops.add(new RouteStop(stationId, platform.getId(), station.getName(), station.getZone1(),
-                        center.getX(), center.getY(), center.getZ()));
+                        center.getX(), center.getY(), center.getZ(), Double.NaN));
+                stopRoutePlatformIndices.add(routePlatformIndex);
             }
         } catch (Throwable throwable) {
             MtrFreight.LOGGER.debug("Could not read stops for route {}", route.getId(), throwable);
@@ -302,6 +306,25 @@ public final class MtrDataAccess {
         }
         if (stops.isEmpty()) {
             return null;
+        }
+        try {
+            final int[] indices = new int[stopRoutePlatformIndices.size()];
+            for (int i = 0; i < indices.length; i++) {
+                indices[i] = stopRoutePlatformIndices.get(i);
+            }
+            final double[] distances = RailRouteDistance.stopDistances(route, indices);
+            if (distances != null && distances.length == stops.size()) {
+                for (int i = 0; i < stops.size(); i++) {
+                    final RouteStop stop = stops.get(i);
+                    stops.set(i, new RouteStop(stop.stationId(), stop.platformId(), stop.stationName(), stop.zone(),
+                            stop.x(), stop.y(), stop.z(), distances[i]));
+                }
+            } else {
+                MtrFreight.LOGGER.debug("No generated MTR depot path for route {}; freight distance falls back to straight-line",
+                        route.getId());
+            }
+        } catch (Throwable throwable) {
+            MtrFreight.LOGGER.debug("Could not compute rail distance for route {}", route.getId(), throwable);
         }
         final String type = route.getRouteType() == null ? "NORMAL" : route.getRouteType().name();
         final boolean circular = route.getCircularState() != Route.CircularState.NONE;
@@ -336,7 +359,13 @@ public final class MtrDataAccess {
     public record StationInfo(long id, String name, long zone, double x, double y, double z) {
     }
 
-    public record RouteStop(long stationId, long platformId, String stationName, long zone, double x, double y, double z) {
+    /**
+     * @param routeDistanceMeters cumulative rail distance from the route's first
+     *                            stop to this stop, or {@code NaN} when MTR has no
+     *                            generated depot path for the route
+     */
+    public record RouteStop(long stationId, long platformId, String stationName, long zone, double x, double y, double z,
+                            double routeDistanceMeters) {
     }
 
     public record RouteInfo(long routeId, String name, String number, String hexId, String routeTypeName,

@@ -2,9 +2,9 @@
 
 > Minecraft Transit Railway 4 货运附属模组
 >
-> 状态：0.3.1 十目标发布
-> 最后更新：2026-12-16
-> 当前构建：0.3.1
+> 状态：0.3.2 线路里程修复版发布
+> 最后更新：2026-12-29
+> 当前构建：0.3.2
 > 目标版本：Minecraft 1.18.2 / 1.19.2 / 1.19.4 / 1.20.1 / 1.20.4 · Fabric / Forge · MTR 4.0.4 · MTRFares 1.2.2
 > 工程目录：`D:\wrkspce\mtr-freight`  
 > 模组 ID：Fabric `mtr-freight`；Forge `mtrfreight`（注册表命名空间与资源仍为 `mtr-freight`）
@@ -209,6 +209,18 @@ Forge 构建使用独立的嵌套 Gradle 工程 `forge/`（Architectury Loom `1.
 | 1.20.4 | `ChannelBuilder` / `SimpleChannel.messageBuilder` / `PacketDistributor` | `player.openMenu(provider, consumer)` | `DeferredRegister<CreativeModeTab>` | `DeferredRegister`；Forge 49.2 启动引导 |
 
 Forge 模组入口为 `cn.nansai.mtrfreight.forge.MtrFreightForge`（`@Mod("mtrfreight")`），客户端钩子通过 `DistExecutor.unsafeRunWhenOn(Dist.CLIENT, ...)` 延迟加载 `ForgeClientHooks`，服务端不会加载客户端屏幕类。
+
+### 3.5 线路里程计算（0.3.2）
+
+0.3.2 起，`MtrDataAccess.RouteInfo` 的每个 `RouteStop` 额外携带 `routeDistanceMeters`（从交路首个站台停靠点到该站台停靠点的累计轨道长度，无法计算时为 `NaN`），由 `cn.nansai.mtrfreight.mtr.RailRouteDistance` 从 MTR 运行时数据计算：
+
+1. 遍历 `Route.depots` 找到服务该交路的车厂 `Depot`。
+2. 按 MTR `Depot.writeRouteCache()` 的相同规则重建 `platformsInRoute`：按 `Depot.routes` 顺序依次展开每条交路的 `Route.getRoutePlatforms()`，跳过空站台以及与前一个站台 ID 相同的连续重复项（含跨交路共用的衔接站台）。
+3. 顺序校验 `Depot.getPath()`：首段固定为第一个站台的轨道（其末端即第 0 个停靠点位置，累计长度取首段长度）；其余每个非 0 `PathData.getSavedRailBaseId()` 的停靠段必须按顺序匹配 `platformsInRoute[1..n-1]` 的平台 ID，且停靠段总数必须等于 `n-1`。
+4. 对 `PathData.getRailLength()`（MTR 弯轨/直轨的真实模型长度）逐段累加，得到各站台停靠点的累计里程；任何一个长度非有限数、为负或路径/站台序列不匹配都判定该车厂路径不可用。
+5. 将交路各货运停站映射到其 `routePlatformIndex` 对应的累计里程；`FreightPlanner.distanceAlong` 用两站累计里程之差作为段里程，只有路径缺失、尚未生成或校验失败时才回退到现有的站心直线距离逐段求和（并输出 debug 日志）。
+
+该实现覆盖环线（首末站台相同）、同一车厂内多条交路、共用衔接站台以及同一车站连续站台合并等情形；每段里程同时用于独立定价、MTRFares `Journey.distanceMeters`、费用明细和预计时间，协议字段没有变化。
 
 ---
 
@@ -1038,14 +1050,16 @@ units = 物品总数（ITEM，默认）或占用输入格数（STACK）
 - 显示用 `FareEngine.format(config, cents)`，货币符号取 `config.currency`。
 - 若某段报价失败（`fareKnown=false`），该段按 0 计并在方案中标记“运费未知”；MTRFares 未配置的路线按 MTRFares 的 `chargeUnconfigured` 规则处理。
 
-### 11.5 里程来源
+### 11.5 里程来源（0.3.2 实现）
 
-1. 从 `Route.depots` 找到服务该交路的车厂。
-2. 读取 `Depot.getPath()`，得到 `List<PathData>`。
-3. 找到上车站台和下车站台对应的 `PathData` 项。
-4. 累加两项之间的 `PathData.getRailLength()`。
-5. 若路径尚未生成或找不到，使用两站坐标直线距离 × 1.3。
-6. 结果按 `(dimension, routeId, boardStationId, alightStationId)` 缓存 5 分钟。
+1. `MtrDataAccess.routeInfo` 读取 `Route.getRoutePlatforms()` 构造货运停站时记录每个停站对应的 `routePlatformIndex`，再调用 `RailRouteDistance.stopDistances(route, indices)`。
+2. 从 `Route.depots` 遍历服务该交路的 `Depot`（跳过 `null`）：按 `Depot.writeRouteCache()` 规则由 `Depot.routes` 与各交路站台顺序重建 `platformsInRoute`，并把目标交路的每个 `routePlatformIndex` 映射到车厂站台序列下标。
+3. 读取 `Depot.getPath()` 的 `PathData` 列表，按顺序累加 `PathData.getRailLength()`；首段为第一个站台轨道，其末端为序列第 0 个停靠点；之后每个 `getSavedRailBaseId() != 0` 的停靠段按顺序校验平台 ID 与数量，记录其累计末端里程。只有整套路径与当前车厂站台序列一致时才采用。
+4. 每个货运停站取对应平台序列下标的累计里程；`FreightPlanner.distanceAlong(stops, from, to)` 返回 `to.routeDistanceMeters - from.routeDistanceMeters`。
+5. 若交路未分配车厂、车厂路径为空/尚未生成、长度含非有限数或序列校验失败，则回退为站心坐标直线距离逐段求和（保持旧行为）。
+6. 不在 `MtrDataAccess` 层额外缓存里程：每次从实时 MTR 数据计算，车厂路径重新生成或交路编辑后立即生效；`FreightPlanner` 已有的 5 分钟方案缓存与 30 秒目录缓存保持不变，缓存键/失效逻辑不变。
+
+> 0.3.1 及更早版本的 `FreightPlanner.distanceAlong` 实际只按站心坐标计算直线距离，`Depot.getPath()` 未被使用；0.3.2 修复了该问题。
 
 ### 11.6 方案缓存
 
@@ -1060,9 +1074,8 @@ units = 物品总数（ITEM，默认）或占用输入格数（STACK）
 
 ### 11.7 预计时间
 
-- 每段 `durationMillis` 取 `Route.durations` 中对应区间之和。
-- 换乘等待按 `max(60 秒, 该交路发车间隔 / 2)` 估算；v1 统一加 60 秒/次。
-- 显示为“约 X 分钟”，标注“预估”。
+- 当前实现（与代码一致）：`PlanQuote.durationMinutes = 方案总里程 / 720.0`，即按 720 米/分钟（约 43.2 km/h）换算；`PlanSegment` 本身不单独保存时长。
+- 里程改为实际线路里程后，预计时间随线路长度同步变化；尚未叠加 `Route.durations`、停站时间或换乘等待。
 
 ---
 
@@ -1729,6 +1742,10 @@ v1 已注册 `/mtrcargo`（所有玩家可用，打开货运状态面板）。�
 - 2026-12-16 0.3.1 构建校验：`python build_release.py` 完整 10 目标全部通过元数据、Java 17 major 61、mixins/入口类/`MtrFaresFareProvider`/Forge refmap 校验，输出 `dist/0.3.1/` 十个 jar、`SHA256SUMS.txt` 与 `README-0.3.1.txt`。
 - 2026-12-16 0.3.1 服务端冒烟：Fabric 五目标与 Forge 五目标开发 `runServer` 全部启动至 `Done`，MTR bridge active、MTRFares 1.2.2 加载、无 Mixin/致命异常；Forge 五目标还通过官方 Forge installer 安装后的独立生产服务端冒烟（SRG 环境，1.18.2–1.20.4 全部通过）。
 - 2026-12-16 MTRFares Forge 入口修复：上游/邻居项目为 Forge 构建加入 `com.mtrfares.forge.MtrFaresForgeMod`（`@Mod("mtrfares")`）并重新构建 5 个 Forge jar；`libs/mtrfares/` 已同步该官方重建版，并据此重新完成 Forge 生产服务端冒烟。
+- 2026-12-29 里程修复（0.3.2）：问题为 `FreightPlanner.distanceAlong` 一直按站心坐标计算直线距离，`Depot.getPath()` 的轨道里程从未使用。新增 `RailRouteDistance`，按 `Depot.writeRouteCache` 相同规则重建 `platformsInRoute`，映射并校验 `Depot.getPath()` 停靠段（`getSavedRailBaseId() == platformId`、数量 `n-1`），逐段累加 `PathData.getRailLength()` 得到各停靠点累计里程；`RouteStop` 增加 `routeDistanceMeters`，`distanceAlong` 改为累计里程之差，无可用路径时才回退直线距离。
+- 2026-12-29 线路里程校验：用测试存档（`run/world/mtr`）直接加载 MTR 4.0.4 `Simulator` 运行 `RailRouteDistance`：X 线（`2→4→2`，3 个站台）累计里程 `[10.0, 53.1416, 96.2832]` 米，两跳均为 `43.1416` 米；Y 线（`1→2→3→1`，4 个站台）累计里程 `[10.0, 30.0, 53.1416, 96.2832]` 米，三段分别为 `20.0 / 23.1416 / 43.1416` 米，验证环线首末同站台、多站台轨道与停靠段映射正确。
+- 2026-12-29 服务端集成验证（1.20.1 Fabric dev `runServer` + 测试存档，临时启动日志已还原）：MTR 4.0.4 数据加载后 `MtrDataAccess.getRoutes` 输出 X 线 `2@10.0 4@53.1416 2@96.2832`、Y 线 `1@10.0 2@30.0 3@53.1416 1@96.2832`；`FreightPlanner.findPlans` 在已启用货运与货柜的测试存档中给出的方案里程为 `1→2`/`3→2`/`4→2` 两条路径分别 `20.0` 米与 `43.1416` 米，`2→1`/`2→3`/`2→4` 分别为 `23.1416` 米与 `43.1416` 米，`durationMinutes = distance / 720` 与票价同步按新里程计算；服务端正常启动并停止。
+- 2026-12-29 0.3.2 构建校验：`python build_release.py` 完整 10 目标全部通过元数据、Java 17 major 61、mixins/入口类/`MtrFaresFareProvider`/Forge refmap 校验，输出 `dist/0.3.2/` 十个 jar、`SHA256SUMS.txt` 与 `README-0.3.2.txt`。本次仅修改公共距离计算代码，未改加载器/注册/网络代码。
 - 待补测：Forge 客户端 GUI / 网络包收发全流程（服务端注册、Mixin 应用、生产 SRG 环境已验证；客户端屏幕与 GUI 需客户端操作）。
 
 ---
@@ -1807,7 +1824,7 @@ v1 已注册 `/mtrcargo`（所有玩家可用，打开货运状态面板）。�
 |---|---|---|
 | MTR 核心线程与服务器线程竞争 | 数据损坏/崩溃 | Mixin 只读纯数据，事件队列传递；服务端不直接改 MTR 核心 |
 | MTR 4.0.x 小版本改动 Mixin 目标 | 注入失败 | 固定 4.0.4 测试；Mixin 失败时降级并记录日志；不硬崩溃 |
-| 运费里程估算与实际车辆里程不一致 | 报价与实收有偏差 | 优先用车厂路径；无路径时标注“预估”；与 MTRFares 使用同一 `FareEngine` |
+| 运费里程估算与实际车辆里程不一致 | 报价与实收有偏差 | 0.3.2 起优先用 `Depot.getPath()` 轨道长度并校验车厂站台序列；车厂路径缺失/尚未生成时才回退直线距离并输出 debug 日志；与 MTRFares 使用同一 `FareEngine` |
 | 包裹 NBT 过大 | 网络包超限/卡顿 | 货柜槽位使用完整物品；单包裹 NBT 上限尚未单独限制 |
 | SavedData 过大 | 存档膨胀 | 已送达包裹仍占槽；提供取出/拆包；后续可加“自动清理已送达 N 天” |
 | 复制窗口 | 经济漏洞 | UUID 幂等、先写后删、登录对账、journal（增强） |
@@ -1847,7 +1864,7 @@ v1 已注册 `/mtrcargo`（所有玩家可用，打开货运状态面板）。�
 | `SavedRailBase` | `area` | 车站区域 |
 | `AreaBase` | `inArea(Position)` | 判断方块是否在站内 |
 | `Station` | `getZone1()`, `getName()` | 分区/名称 |
-| `Depot` | `getPath()` | 车厂路径/里程 |
+| `Depot` | `getPath()`, `routes` | 车厂路径/里程、车厂内交路顺序（重建 `platformsInRoute`） |
 | `Siding` | `vehicles`（private） | 车辆快照；需 accessor |
 | `DataResponse` | `stations`（protected） | 附近车站查询结果 |
 | `ListDataResponse` | `stations`, `platforms`, `routes`, `depots`（protected） | 全量网络快照 |

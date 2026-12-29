@@ -16,10 +16,12 @@ Minecraft Transit Railway 4（MTR 4）的 Fabric / Forge 货运附属模组：�
 - 0.2.3 修复：列车进库等待不再被误判为“消失”；终点站进入车厂时立即产生终到事件并完成卸货；装货会校验计划上车站台。
 - 0.3.0：支持 1.18.2 / 1.19.2 / 1.19.4 / 1.20.1 / 1.20.4 五个 Fabric 目标，构建流程参数化并接入 MTRFares 1.2.2。
 - 0.3.1：新增 5 个 Forge 目标（共 10 个目标）；公共代码位于 `src/main/java`，Fabric / Forge 平台代码分别位于 `src/platform/fabric/java` 与 `src/platform/forge/java`。Forge 监听器、注册表、网络包、菜单、创造页均按 1.18.2–1.20.4 版本差异适配；1.18.2 使用 access widener / access transformer 直接调用 `BlockEntityType.Builder.of`，修复 0.3.0 1.18.2 Fabric 生产环境反射混淆问题。1.20.1 保持原有玩法、协议与数据包 ID 不变。
+- 0.3.2：货运里程与预计时间改为按 MTR 车厂生成路径（`Depot.path`）的实际轨道长度逐段累加（含弯道、环线与多交路共用车厂映射），不再使用站心直线距离；独立定价、MTRFares 里程、费用明细与预计时间同步生效；仅在路线没有可用车厂路径时回退直线距离。网络协议与数据包 ID 不变。
 
 ## 发布状态
 
-- **0.3.1**：十目标版本（Fabric + Forge × 5 MC），位于 `dist/0.3.1/`，包含 10 个 jar、`SHA256SUMS.txt` 和 `README-0.3.1.txt`。
+- **0.3.2**：线路里程修复版（当前版本，Fabric + Forge × 5 MC），位于 `dist/0.3.2/`，包含 10 个 jar、`SHA256SUMS.txt` 和 `README-0.3.2.txt`。
+- **0.3.1**：十目标历史版本，位于 `dist/0.3.1/`。
 - **0.3.0**：Fabric 五目标历史版本，位于 `dist/0.3.0/`。
 - Forge 目标需要 **MTRFares 1.2.2 的 2026-12-16 重新构建版**（Forge 包内包含 `@Mod("mtrfares")` 入口类）；更早的官方 1.2.2 Forge 包缺少入口类，Forge 会报 `constructed 0 mods: [], but had 1 mods specified: [mtrfares]`。
 
@@ -45,20 +47,20 @@ Minecraft Transit Railway 4（MTR 4）的 Fabric / Forge 货运附属模组：�
 3. 把对应版本的 `mtr-freight-<version>-<mc>-forge.jar` 放进 `mods` 文件夹。
 4. 客户端和服务端都需要安装本模组；服务端同时需要 MTR 和 MTRFares。Forge 模组 ID 为 `mtrfreight`，注册表命名空间与资源路径仍为 `mtr-freight`。
 
-0.3.1 发布包位于 `dist/0.3.1/`，完整校验和见 `dist/0.3.1/SHA256SUMS.txt`。0.3.0 的 Fabric 五目标包仍保留在 `dist/0.3.0/`。
+0.3.2 发布包位于 `dist/0.3.2/`，完整校验和见 `dist/0.3.2/SHA256SUMS.txt`。0.3.1 与 0.3.0 的历史包仍保留在各自目录中。
 
 | 文件 | SHA256 |
 |---|---|
-| `mtr-freight-0.3.1-1.18.2-fabric.jar` | `bed506ab8b4a9188a45a08acd55914f07d1ad69337960e863730df8972cee001` |
-| `mtr-freight-0.3.1-1.18.2-forge.jar` | `0d9b00124ecc6a6c6510f6a103017224f3649b9784b70eaab3be16ccb65d964e` |
-| `mtr-freight-0.3.1-1.19.2-fabric.jar` | `d251dfcc6804e75a6d3a70c770108b0052c25a5d9d71359adbc046b434767b27` |
-| `mtr-freight-0.3.1-1.19.2-forge.jar` | `9521af0421afd4538b6798c82bf842eb1c608e4a8b40a10d30baf2fd576edec4` |
-| `mtr-freight-0.3.1-1.19.4-fabric.jar` | `d72cfb7891eb400a1978565213132b48d3fdc1e9b092802241e003811b45cd16` |
-| `mtr-freight-0.3.1-1.19.4-forge.jar` | `9596e95b9faa5e0003d96c6f36a42928ed6c9fbc863e8945d2722cf75eb26a50` |
-| `mtr-freight-0.3.1-1.20.1-fabric.jar` | `3d103a1272f5db252e55fb8326f30b113a8c0c56e52d0eb40b8042f3bbd29e24` |
-| `mtr-freight-0.3.1-1.20.1-forge.jar` | `c11b9179cfdef5ed9b8e789ee47ee562f803d6bc8838a19966df8500fb45b74b` |
-| `mtr-freight-0.3.1-1.20.4-fabric.jar` | `fdc911a51bf7fe6faf5e11e6ee00d4b936e13e99824c8bd3e2c69aaa681b72d7` |
-| `mtr-freight-0.3.1-1.20.4-forge.jar` | `4b5a5f87877a7491b2362736f6c63c9774d14685fba02b78d429c52482a47830` |
+| `mtr-freight-0.3.2-1.18.2-fabric.jar` | `078299297d8aea942295f069455d801144520823a5138a2803da52c9010df5f6` |
+| `mtr-freight-0.3.2-1.18.2-forge.jar` | `06a56255a4015c12dcb83fb2b165186f1a08f9b6e7d409dcff9bcab83a255214` |
+| `mtr-freight-0.3.2-1.19.2-fabric.jar` | `bfbd3b632082a291d034b8bff8987a9615129caef2b50c54fbb84c29ee0153ee` |
+| `mtr-freight-0.3.2-1.19.2-forge.jar` | `3b8d75bf1a687b3a62d52c348ca768c419e945fcd4a658ab9646adf8a3785e54` |
+| `mtr-freight-0.3.2-1.19.4-fabric.jar` | `81b7cd8cfcd9a28851fc5b5686443a5ef517795816c0cf6cafff7fc39d4997d1` |
+| `mtr-freight-0.3.2-1.19.4-forge.jar` | `d99e9c507df5a4d0e9eb3f35da7a7b9bdc25eacb8c15f5d7659bec89aa807ebf` |
+| `mtr-freight-0.3.2-1.20.1-fabric.jar` | `e7e3794ad07ed3e8b30cc4b7b7b0935eb23a781e57b0c894dc417f8ad504e31e` |
+| `mtr-freight-0.3.2-1.20.1-forge.jar` | `2e914e3dd09b30fce290197db5b1c822876780a4d4dee33f48bf1f081c401576` |
+| `mtr-freight-0.3.2-1.20.4-fabric.jar` | `3e1d3a5f3ae0fb862b2f8522341576741f4190b9d7631a9a7dc23a3abd568b34` |
+| `mtr-freight-0.3.2-1.20.4-forge.jar` | `ac91d90bab841563cabb6224d6776b7ab0ea477810aa8e7956e07f5d7a9a72be` |
 
 ## 构建
 
@@ -83,7 +85,7 @@ gradlew.bat -p forge clean build -Pmc_version=1.20.1
 python build_release.py --mtr-jars D:/path/to/mtr_jars
 ```
 
-Fabric 单目标构建输出位于 `build/libs/`，Forge 单目标输出位于 `forge/build/libs/`，发布构建输出位于 `dist/<version>/`（当前为 `dist/0.3.1/`）。
+Fabric 单目标构建输出位于 `build/libs/`，Forge 单目标输出位于 `forge/build/libs/`，发布构建输出位于 `dist/<version>/`（当前为 `dist/0.3.2/`）。
 
 ### Fabric 目标
 
